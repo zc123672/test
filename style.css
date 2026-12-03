@@ -1,0 +1,815 @@
+/* ============ 基础 ============ */
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+:root {
+  --mint: #35f0a0;
+  --mint-soft: #9dffd4;
+  --ink: #dcf3ea;
+  --ink-dim: rgba(196, 222, 214, 0.62);
+  --ink-faint: rgba(168, 196, 188, 0.4);
+  --amber: #ffcb8f;
+  --violet: #b9a9ff;
+  --coral: #ff9f9f;
+  --bg: #04070a;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 15px;
+  overflow: hidden;
+}
+
+::selection {
+  background: rgba(53, 240, 160, 0.22);
+  color: #f4fffb;
+}
+
+/* ============ 画布与银河 ============ */
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  transition: filter 7s ease;
+}
+
+/* 一条斜着穿的星云带，紫/琥珀/冷蓝，慢慢飘 */
+.galaxy {
+  position: fixed;
+  inset: -25% -12%;
+  z-index: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: blur(26px);
+  background: linear-gradient(
+    112deg,
+    transparent 32%,
+    rgba(120, 200, 255, 0.05) 41%,
+    rgba(185, 169, 255, 0.09) 48%,
+    rgba(255, 203, 143, 0.06) 54%,
+    rgba(120, 200, 255, 0.04) 61%,
+    transparent 70%
+  );
+  animation: galaxyDrift 28s ease-in-out infinite alternate;
+  transition: filter 4s ease;
+}
+
+@keyframes galaxyDrift {
+  0% {
+    transform: rotate(-5deg) translate3d(-2%, -1%, 0) scale(1);
+    opacity: 0.5;
+  }
+  100% {
+    transform: rotate(-2deg) translate3d(2.5%, 1.5%, 0) scale(1.07);
+    opacity: 0.9;
+  }
+}
+
+/* 整页的呼吸光：约 8 秒一次，很轻地亮一下又暗下去 */
+#aura {
+  position: fixed;
+  inset: -12%;
+  z-index: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(40% 44% at 52% 62%, rgba(53, 240, 160, 0.1), transparent 72%),
+    radial-gradient(32% 38% at 72% 30%, rgba(185, 169, 255, 0.09), transparent 74%),
+    radial-gradient(30% 34% at 26% 40%, rgba(120, 200, 255, 0.06), transparent 72%);
+  opacity: 0.4;
+  animation: auraBreathe 11s ease-in-out infinite;
+}
+
+@keyframes auraBreathe {
+  0%,
+  100% {
+    opacity: 0.26;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.56;
+    transform: scale(1.04);
+  }
+}
+
+/* 极光帘：站在画面顶上的一层薄光，慢慢漂 */
+#aurora {
+  position: fixed;
+  left: -18%;
+  right: -18%;
+  top: -14%;
+  height: 72%;
+  z-index: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: blur(44px);
+  opacity: 0.78;
+  background:
+    radial-gradient(58% 48% at 28% 18%, rgba(53, 240, 160, 0.1), transparent 70%),
+    radial-gradient(50% 44% at 68% 8%, rgba(185, 169, 255, 0.12), transparent 72%),
+    radial-gradient(46% 40% at 48% 38%, rgba(255, 203, 143, 0.07), transparent 70%);
+  animation: auroraDrift 46s ease-in-out infinite alternate;
+}
+
+@keyframes auroraDrift {
+  0% {
+    transform: translate3d(-4%, 0, 0) skewY(-2deg) scale(1.04);
+  }
+  100% {
+    transform: translate3d(4%, 3%, 0) skewY(2deg) scale(1.12);
+  }
+}
+
+/* 清晨的薄雾：从画面底部漫上来，只有清晨看得见 */
+#mist {
+  position: fixed;
+  left: -10%;
+  right: -10%;
+  bottom: -12%;
+  height: 74%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 6s ease;
+  filter: blur(34px);
+  background:
+    radial-gradient(60% 50% at 30% 82%, rgba(190, 235, 225, 0.17), transparent 70%),
+    radial-gradient(55% 46% at 70% 92%, rgba(168, 226, 236, 0.14), transparent 72%),
+    linear-gradient(180deg, transparent 42%, rgba(180, 230, 225, 0.12) 100%);
+  animation: mistDrift 40s ease-in-out infinite alternate;
+}
+
+body[data-phase="dawn"] #mist {
+  opacity: 1;
+}
+
+@keyframes mistDrift {
+  0% {
+    transform: translate3d(-2%, 2%, 0) scale(1.02);
+  }
+  100% {
+    transform: translate3d(3%, -1%, 0) scale(1.08);
+  }
+}
+
+/* 一天四张脸：光晕和银河跟着时刻换色 */
+body[data-phase="dawn"] #aura {
+  background:
+    radial-gradient(40% 44% at 52% 60%, rgba(110, 225, 205, 0.13), transparent 72%),
+    radial-gradient(32% 38% at 70% 30%, rgba(150, 232, 240, 0.1), transparent 74%),
+    radial-gradient(30% 34% at 26% 42%, rgba(120, 205, 210, 0.08), transparent 72%);
+}
+
+body[data-phase="dawn"] #aurora {
+  filter: blur(44px) hue-rotate(44deg) saturate(1.05);
+}
+
+body[data-phase="day"] #aura {
+  background:
+    radial-gradient(40% 44% at 52% 62%, rgba(53, 240, 160, 0.1), transparent 72%),
+    radial-gradient(32% 38% at 72% 28%, rgba(255, 203, 143, 0.09), transparent 74%),
+    radial-gradient(30% 34% at 26% 40%, rgba(120, 200, 255, 0.06), transparent 72%);
+}
+
+body[data-phase="dusk"] #aura {
+  background:
+    radial-gradient(40% 44% at 52% 64%, rgba(255, 159, 159, 0.1), transparent 72%),
+    radial-gradient(32% 38% at 72% 30%, rgba(255, 203, 143, 0.12), transparent 74%),
+    radial-gradient(30% 34% at 26% 40%, rgba(185, 169, 255, 0.09), transparent 72%);
+}
+
+body[data-phase="night"] #aura {
+  background:
+    radial-gradient(40% 44% at 52% 62%, rgba(86, 126, 196, 0.1), transparent 72%),
+    radial-gradient(32% 38% at 72% 30%, rgba(112, 118, 176, 0.09), transparent 74%),
+    radial-gradient(30% 34% at 26% 40%, rgba(64, 104, 152, 0.07), transparent 72%);
+}
+
+body[data-phase="night"] .galaxy {
+  filter: blur(26px) hue-rotate(8deg) saturate(0.68) brightness(0.74);
+}
+
+body[data-phase="night"] .crt {
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent 46%, rgba(2, 6, 14, 0.62) 100%),
+    repeating-linear-gradient(
+      to bottom,
+      rgba(160, 255, 210, 0.018) 0 1px,
+      transparent 1px 4px
+    );
+}
+
+body[data-phase="night"] #output {
+  color: rgba(204, 220, 240, 0.86);
+}
+
+body[data-phase="dawn"] .galaxy {
+  filter: blur(26px) hue-rotate(16deg) saturate(1.05);
+}
+
+body[data-phase="day"] .galaxy {
+  filter: blur(26px) hue-rotate(-8deg) saturate(1.15);
+}
+
+body[data-phase="dusk"] .galaxy {
+  filter: blur(26px) hue-rotate(-32deg) saturate(1.3);
+}
+
+/* 放歌时：整体只轻轻暖一点，主要变化交给画布上的极光 */
+body.has-music #stage {
+  filter: brightness(1.04) saturate(1.08);
+}
+
+body.has-music .clock-hm {
+  filter: drop-shadow(0 0 22px rgba(255, 203, 143, 0.35))
+    drop-shadow(0 0 70px rgba(185, 169, 255, 0.18));
+}
+
+/* ============ 顶部：身份 + 时钟 ============ */
+#hud {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 24px clamp(20px, 3vw, 38px) 0;
+  pointer-events: none;
+}
+
+#brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-top: 6px;
+  user-select: none;
+}
+
+.brand-mark {
+  font-size: 12px;
+  letter-spacing: 0.34em;
+  color: var(--mint);
+  text-shadow: 0 0 16px rgba(53, 240, 160, 0.55);
+}
+
+.brand-sub {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  color: rgba(185, 169, 255, 0.72);
+  text-shadow: 0 0 14px rgba(185, 169, 255, 0.32);
+}
+
+/* ============ 时间 ============ */
+#clock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0;
+  pointer-events: none;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+  --day: 0%;
+}
+
+/* 问候 + 今天走到哪儿了 */
+.clock-greet {
+  margin-bottom: 6px;
+  font-size: 11px;
+  letter-spacing: 0.26em;
+  color: rgba(255, 203, 143, 0.68);
+  text-shadow: 0 0 14px rgba(255, 203, 143, 0.22);
+}
+
+/* 数字背后的柔光，慢慢呼吸 */
+.clock-bloom {
+  position: absolute;
+  top: -78px;
+  right: -10px;
+  width: 500px;
+  height: 320px;
+  background: radial-gradient(
+    ellipse at 64% 46%,
+    rgba(53, 240, 160, 0.17),
+    rgba(120, 200, 255, 0.06) 46%,
+    rgba(185, 169, 255, 0.05) 62%,
+    rgba(53, 240, 160, 0) 76%
+  );
+  mix-blend-mode: screen;
+  animation: bloomBreathe 9s ease-in-out infinite;
+}
+
+.clock-line {
+  display: flex;
+  align-items: baseline;
+  line-height: 0.9;
+}
+
+.clock-hm {
+  font-family: "Segoe UI Light", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  font-weight: 200;
+  font-size: clamp(46px, 6vw, 84px);
+  letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #ffffff 0%, #d9fff0 46%, #8ff2c6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(53, 240, 160, 0.24))
+    drop-shadow(0 0 60px rgba(185, 169, 255, 0.12));
+}
+
+.clock-sec {
+  margin-left: 4px;
+  font-size: clamp(14px, 1.35vw, 22px);
+  letter-spacing: 0.04em;
+  color: rgba(185, 169, 255, 0.7);
+  text-shadow: 0 0 12px rgba(185, 169, 255, 0.4);
+}
+
+.clock-sec.tick {
+  animation: secPulse 1s ease-out;
+}
+
+/* 一天的时间条：走过的地方亮起来，光点停在“现在” */
+.clock-day {
+  position: relative;
+  width: clamp(210px, 21vw, 320px);
+  height: 2px;
+  margin-top: 13px;
+  border-radius: 2px;
+  background: rgba(53, 240, 160, 0.14);
+}
+
+.clock-day-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--day);
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(53, 240, 160, 0.35),
+    rgba(53, 240, 160, 0.85) 64%,
+    rgba(185, 169, 255, 0.95)
+  );
+  transition: width 0.9s linear;
+}
+
+.clock-day::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: var(--day);
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #f4fffb;
+  box-shadow:
+    0 0 10px rgba(53, 240, 160, 0.95),
+    0 0 24px rgba(185, 169, 255, 0.55);
+  transform: translateY(-50%);
+  transition: left 0.9s linear;
+}
+
+/* 日期 · 星期 · 农历 */
+.clock-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: clamp(210px, 21vw, 320px);
+  margin-top: 14px;
+}
+
+.clock-date,
+.clock-week,
+.clock-lunar {
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: rgba(185, 169, 255, 0.55);
+  text-shadow: 0 0 10px rgba(185, 169, 255, 0.26);
+}
+
+.clock-lunar {
+  color: rgba(255, 203, 143, 0.52);
+  text-shadow: 0 0 10px rgba(255, 203, 143, 0.22);
+}
+
+/* ============ 终端输出 ============ */
+#output {
+  flex: 1;
+  overflow-y: auto;
+  padding: 30px clamp(28px, 6vw, 92px) 34px;
+  font-size: 16px;
+  line-height: 2.05;
+  color: rgba(220, 243, 234, 0.92);
+  text-shadow: 0 0 20px rgba(180, 255, 226, 0.06);
+  white-space: pre-wrap;
+  background: linear-gradient(
+    100deg,
+    rgba(4, 7, 10, 0.86) 0%,
+    rgba(4, 7, 10, 0.6) 36%,
+    rgba(4, 7, 10, 0.18) 60%,
+    rgba(4, 7, 10, 0) 74%
+  );
+  scrollbar-width: thin;
+  scrollbar-color: rgba(53, 240, 160, 0.22) transparent;
+}
+
+#output::-webkit-scrollbar {
+  width: 6px;
+}
+
+#output::-webkit-scrollbar-thumb {
+  background: rgba(53, 240, 160, 0.22);
+  border-radius: 3px;
+}
+
+/* 每行输出像被“敲”出来 */
+#output > div {
+  animation: lineIn 0.26s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes lineIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 命令回显：亮色 + 左侧发光竖线，像段落锚点 */
+#output .cmd {
+  margin-top: 26px;
+  padding-left: 15px;
+  color: var(--mint-soft);
+  position: relative;
+}
+
+#output .cmd::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.26em;
+  bottom: 0.26em;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(53, 240, 160, 0.95), rgba(53, 240, 160, 0.04));
+  box-shadow: 0 0 10px rgba(53, 240, 160, 0.35);
+}
+
+/* 命令名 / 说明 两级配色 */
+#output .k {
+  color: var(--amber);
+  text-shadow: 0 0 14px rgba(255, 203, 143, 0.18);
+}
+
+#output .d {
+  color: var(--ink-dim);
+}
+
+/* 提示符和用户输入分开着色 */
+#output .ps1 {
+  color: var(--mint);
+}
+
+#output .typed {
+  color: #f2fffa;
+}
+
+/* 提示类文字 */
+.hint {
+  color: var(--ink-faint) !important;
+}
+
+.ok {
+  color: var(--mint-soft) !important;
+}
+
+.err {
+  color: var(--coral) !important;
+}
+
+/* ============ 偶尔浮上来的一句话 ============ */
+#verse {
+  position: fixed;
+  left: 50%;
+  top: 43%;
+  z-index: 3;
+  width: min(700px, 74vw);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+
+#verse.is-on {
+  opacity: 1;
+}
+
+#verse::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 130%;
+  height: 320%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(150, 255, 220, 0.1), transparent 72%);
+  filter: blur(26px);
+  opacity: 0;
+  transition: opacity 2.4s ease;
+}
+
+#verse.is-on::before {
+  opacity: 1;
+}
+
+#verse .verse-line {
+  position: relative;
+  display: block;
+  font-size: clamp(17px, 2.1vw, 22px);
+  line-height: 2.1;
+  letter-spacing: 0.16em;
+  padding: 0 6px;
+  /* 不用 background-clip 渐变：那个在部分显卡上会只画出一小块 */
+  color: #d5f8ea;
+  text-shadow:
+    0 0 24px rgba(150, 255, 220, 0.34),
+    0 0 68px rgba(255, 226, 186, 0.16);
+}
+
+#verse .verse-ch {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(12px);
+  animation: verseIn 1.4s cubic-bezier(0.16, 0.84, 0.24, 1) forwards;
+}
+
+/* 消失：字自己散开，往上游一点点，和撒出去的星尘一起淡掉 */
+#verse.is-out .verse-ch {
+  animation: verseOut 0.9s cubic-bezier(0.4, 0, 0.25, 1) forwards !important;
+  animation-delay: 0s !important;
+}
+
+@keyframes verseOut {
+  to {
+    opacity: 0;
+    transform: translateY(-11px) scale(1.04);
+  }
+}
+
+#verse .verse-rule {
+  position: relative;
+  display: block;
+  width: 0;
+  height: 1px;
+  margin: 20px auto 0;
+  background: linear-gradient(90deg, transparent, rgba(198, 255, 236, 0.85), transparent);
+  transition: width 2.6s cubic-bezier(0.22, 0.8, 0.2, 1) 0.5s;
+}
+
+#verse.is-on .verse-rule {
+  width: 58%;
+}
+
+@keyframes verseIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============ 输入行 ============ */
+#form {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px clamp(28px, 6vw, 92px) 22px;
+}
+
+#form::before {
+  content: "";
+  position: absolute;
+  left: clamp(28px, 6vw, 92px);
+  right: clamp(28px, 6vw, 92px);
+  top: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(53, 240, 160, 0.02),
+    rgba(53, 240, 160, 0.3) 35%,
+    rgba(185, 169, 255, 0.28) 70%,
+    rgba(185, 169, 255, 0.02)
+  );
+}
+
+.prompt {
+  color: var(--mint);
+  white-space: nowrap;
+  text-shadow: 0 0 16px rgba(53, 240, 160, 0.45);
+}
+
+#input {
+  flex: 1;
+  background: rgba(6, 20, 18, 0.55);
+  border: 1px solid rgba(53, 240, 160, 0.22);
+  border-radius: 10px;
+  outline: 0;
+  color: #f2fffa;
+  font-family: inherit;
+  font-size: 17px;
+  padding: 14px 16px;
+  caret-color: var(--mint);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+#input:focus {
+  background: rgba(8, 28, 24, 0.72);
+  border-color: rgba(53, 240, 160, 0.55);
+  box-shadow:
+    0 0 0 3px rgba(53, 240, 160, 0.08),
+    0 0 28px rgba(53, 240, 160, 0.12);
+}
+
+#input::placeholder {
+  color: rgba(168, 196, 188, 0.4);
+}
+
+/* 空闲时浮出的引导按钮 */
+#hint {
+  position: absolute;
+  left: clamp(28px, 6vw, 92px);
+  bottom: calc(100% + 10px);
+  z-index: 2;
+  font-family: inherit;
+  font-size: 13.5px;
+  letter-spacing: 0.04em;
+  color: #03130d;
+  background: linear-gradient(180deg, #b9ffe0, #35f0a0);
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 20px;
+  cursor: pointer;
+  box-shadow:
+    0 6px 30px rgba(53, 240, 160, 0.3),
+    0 0 0 1px rgba(157, 255, 212, 0.35) inset;
+  animation: hintFloat 2.6s ease-in-out infinite;
+}
+
+#hint:hover {
+  filter: brightness(1.06);
+}
+
+@keyframes hintFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+/* ============ 扫描线 + 暗角 ============ */
+.crt {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent 52%, rgba(0, 0, 0, 0.42) 100%),
+    repeating-linear-gradient(
+      to bottom,
+      rgba(160, 255, 210, 0.018) 0 1px,
+      transparent 1px 4px
+    );
+}
+
+/* ============ 动画 ============ */
+@keyframes bloomBreathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes secPulse {
+  0% {
+    color: #f4fffb;
+    text-shadow: 0 0 18px rgba(185, 169, 255, 0.9);
+  }
+  100% {
+    color: rgba(185, 169, 255, 0.7);
+    text-shadow: 0 0 12px rgba(185, 169, 255, 0.4);
+  }
+}
+
+/* ============ 窄屏 ============ */
+@media (max-width: 640px) {
+  #hud {
+    padding: 16px 18px 0;
+  }
+  #brand {
+    padding-top: 3px;
+  }
+  .clock-meta {
+    width: clamp(170px, 54vw, 240px);
+    margin-top: 9px;
+  }
+  .clock-day {
+    width: clamp(170px, 54vw, 240px);
+    margin-top: 11px;
+  }
+  .clock-greet {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+  }
+  .clock-date,
+  .clock-week,
+  .clock-lunar {
+    font-size: 10px;
+    letter-spacing: 0.16em;
+  }
+  .clock-bloom {
+    width: 320px;
+    height: 220px;
+    top: -60px;
+  }
+  #output {
+    padding: 20px 20px 24px;
+    background: linear-gradient(
+      180deg,
+      rgba(4, 7, 10, 0.84) 0%,
+      rgba(4, 7, 10, 0.5) 62%,
+      rgba(4, 7, 10, 0) 88%
+    );
+  }
+  #form {
+    padding: 14px 20px 18px;
+  }
+  #form::before {
+    left: 20px;
+    right: 20px;
+  }
+  #input {
+    font-size: 16px;
+    padding: 11px 12px;
+  }
+  #hint {
+    left: 20px;
+    font-size: 12.5px;
+    padding: 9px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .galaxy,
+  #aura,
+  #aurora,
+  #mist,
+  .clock-bloom,
+  .clock-sec.tick,
+  #hint,
+  #output > div {
+    animation: none;
+  }
+  .clock-day-fill,
+  .clock-day::after {
+    transition: none;
+  }
+  #verse,
+  #verse::before {
+    transition: none;
+  }
+  #verse .verse-ch {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+  #verse .verse-rule {
+    transition: none;
+  }
+}

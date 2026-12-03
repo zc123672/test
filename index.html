@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>zc · terminal</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <div class="galaxy" aria-hidden="true"></div>
+    <div id="aura" aria-hidden="true"></div>
+    <div id="aurora" aria-hidden="true"></div>
+    <div id="mist" aria-hidden="true"></div>
+
+    <header id="hud">
+      <div id="brand">
+        <span class="brand-mark">zc</span><span class="brand-sub">terminal</span>
+      </div>
+
+      <div id="clock" aria-hidden="true">
+        <span class="clock-bloom"></span>
+        <span class="clock-greet"></span>
+        <span class="clock-line">
+          <span class="clock-hm"></span>
+          <span class="clock-sec"></span>
+        </span>
+        <span class="clock-day"><span class="clock-day-fill"></span></span>
+        <span class="clock-meta">
+          <span class="clock-date"></span>
+          <span class="clock-week"></span>
+          <span class="clock-lunar"></span>
+        </span>
+      </div>
+    </header>
+
+    <div id="output"></div>
+
+    <div id="verse" aria-hidden="true">
+      <span class="verse-line"></span>
+      <span class="verse-rule"></span>
+    </div>
+
+    <div id="form">
+      <button id="hint" type="button" hidden>看看能做什么 →</button>
+      <span class="prompt">zc@portfolio:~$</span>
+      <input id="input" />
+    </div>
+
+    <div class="crt"></div>
+
+    <!-- 访客统计的落点：不蒜子会把数字写进这两个 span -->
+    <div id="counter" hidden aria-hidden="true">
+      <span id="busuanzi_container_site_uv"><span id="busuanzi_value_site_uv"></span></span>
+      <span id="busuanzi_container_site_pv"><span id="busuanzi_value_site_pv"></span></span>
+    </div>
+
+    <script src="particles.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
