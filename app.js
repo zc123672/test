@@ -389,11 +389,10 @@ document.addEventListener('click', function (event) {
 const timerBox = document.getElementById('timer');
 const timerTime = timerBox ? timerBox.querySelector('.timer-time') : null;
 const timerLabel = timerBox ? timerBox.querySelector('.timer-label') : null;
-const timerFill = timerBox ? timerBox.querySelector('.timer-fill') : null;
-const timerDot = timerBox ? timerBox.querySelector('.timer-dot') : null;
 const pickerBox = document.getElementById('picker');
 
-const RING_CIRC = 2 * Math.PI * 112;
+// 正计时最久 45 分钟点满整片天，再久就保持全亮
+const WATCH_FULL_MS = 45 * 60 * 1000;
 
 let timerMode = null; // 'focus' 倒计时 / 'watch' 正计时
 let focusTimer = null;
@@ -415,15 +414,18 @@ function duration(seconds) {
   return h > 0 ? h + ':' + pad(m) + ':' + pad(s) : m + ':' + pad(s);
 }
 
-// remain：环上还要亮多少（0~1）；progress：光点走到哪儿（0~1）
-function setRing(remain, progress) {
-  if (timerFill) timerFill.style.strokeDashoffset = String(RING_CIRC * (1 - remain));
+// 整片天的明暗（0.5 = 最暗时仍留一点轮廓，1 = 正常）
+const stageEl = document.getElementById('stage');
 
-  if (timerDot) {
-    const ang = progress * Math.PI * 2;
-    timerDot.setAttribute('cx', String(120 + 112 * Math.cos(ang)));
-    timerDot.setAttribute('cy', String(120 + 112 * Math.sin(ang)));
+function dimStage(value) {
+  if (!stageEl || !stageEl.style) return;
+
+  if (value >= 0.995) {
+    stageEl.style.filter = '';
+    return;
   }
+
+  stageEl.style.filter = 'brightness(' + value.toFixed(3) + ') saturate(' + (0.86 + value * 0.14).toFixed(3) + ')';
 }
 
 function paintTimer() {
@@ -432,9 +434,12 @@ function paintTimer() {
     const ratio = focusTotal > 0 ? left / (focusTotal * 1000) : 0;
 
     if (timerTime) timerTime.textContent = duration(left / 1000);
-    setRing(ratio, 1 - ratio);
 
-    if (timerBox && left <= 300000) timerBox.classList.add('is-warm');
+    // 星星一颗颗熄灭：走完就只剩很淡的一点底光
+    setSkyClock(0.06 + ratio * 0.94);
+    dimStage(0.5 + ratio * 0.5);
+
+    if (timerLabel && left <= 300000) timerLabel.textContent = '快到了';
     if (left <= 0) finishTimer();
 
     return;
@@ -445,8 +450,10 @@ function paintTimer() {
 
     if (timerTime) timerTime.textContent = duration(elapsed / 1000);
 
-    const frac = (elapsed / 60000) % 1;
-    setRing(1 - frac, frac);
+    // 星星一颗颗点亮：越久，夜空越满
+    const filled = Math.min(1, elapsed / WATCH_FULL_MS);
+    setSkyClock(0.06 + filled * 0.94);
+    dimStage(0.5 + filled * 0.5);
   }
 }
 
@@ -459,11 +466,12 @@ function beginTimer(mode) {
   if (timerBox) {
     timerBox.hidden = false;
     timerBox.classList.add('is-on');
-    timerBox.classList.remove('is-warm');
   }
 
   if (timerLabel) timerLabel.textContent = mode === 'focus' ? '专注' : '计时';
 
+  setSkyClock(mode === 'focus' ? 1 : 0.06);
+  dimStage(mode === 'focus' ? 1 : 0.5);
   setFocus(true);
   paintTimer();
 
@@ -516,10 +524,11 @@ function finishTimer(silent) {
   if (document.body) document.body.classList.remove('focus-mode');
   if (timerBox) {
     timerBox.classList.remove('is-on');
-    timerBox.classList.remove('is-warm');
     timerBox.hidden = true;
   }
   setFocus(false);
+  setSkyClock(1);
+  dimStage(1);
 
   if (silent) {
     print('停在这儿了。', 'hint');

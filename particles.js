@@ -187,6 +187,8 @@ for (let i = 0; i < COUNT; i++) {
     twSp: 0.008 + Math.random() * 0.018,
     depth: 0.4 + depth * 1.5,
     sp: Math.floor(Math.random() * SPRITES.length),
+    // 每颗星熄灭的先后顺序：倒计时按这个阈值一颗颗暗下去
+    th: Math.random() * 0.96,
   });
 }
 
@@ -437,6 +439,20 @@ function drawVerseFx() {
 /* ---------- 专注：把星海压慢、压暗，结束时放一圈光 ---------- */
 let focusMode = false;
 
+// 天空亮度，1 = 满天星，0 = 几乎全暗；计时器就是它
+let skyClock = 1;
+let skyTarget = 1;
+
+function setSkyClock(value) {
+  skyTarget = Math.max(0, Math.min(1, value));
+}
+
+// 每颗星按自己的阈值亮或灭，交界处留一点渐变，免得像开关
+function starAlive(p) {
+  if (skyClock >= 1) return 1;
+  return Math.max(0, Math.min(1, (skyClock - p.th) / 0.06));
+}
+
 function setFocus(on) {
   focusMode = !!on;
 }
@@ -582,6 +598,9 @@ function frame() {
   tickCount++;
   boost += (boostTarget - boost) * 0.05;
 
+  // 天光的明暗跟着计时慢慢走，不要一下子跳
+  skyClock += (skyTarget - skyClock) * 0.06;
+
   const idle = 0.15 + 0.1 * Math.sin(tickCount * 0.02);
   const lo = micOn ? bass : idle;
   const mi = micOn ? mids : idle * 0.7;
@@ -619,7 +638,7 @@ function frame() {
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
 
     const hue = n.hue + phase.hue + Math.sin(tickCount * 0.0016 + n.ph) * 14;
-    const nebAlpha = phase.key === 'night' ? 0.66 : phase.key === 'dawn' ? 0.85 : 1;
+    const nebAlpha = (phase.key === 'night' ? 0.66 : phase.key === 'dawn' ? 0.85 : 1) * (0.25 + 0.75 * skyClock);
     g.addColorStop(0, 'hsla(' + hue + ', 85%, 58%, ' + n.a * breath * nebAlpha + ')');
     g.addColorStop(1, 'hsla(' + hue + ', 85%, 58%, 0)');
 
@@ -663,7 +682,7 @@ function frame() {
     const tw = 0.6 + 0.4 * Math.sin(tickCount * 0.01 + b.tw);
     const size = b.r * 8 * grow;
 
-    ctx.globalAlpha = Math.min(1, b.a * 1.7 * tw * breath * bandOn);
+    ctx.globalAlpha = Math.min(1, b.a * 1.7 * tw * breath * bandOn) * (0.2 + 0.8 * skyClock);
     ctx.drawImage(SPRITES[3], px - size / 2, py - size / 2, size, size);
   }
   ctx.globalAlpha = 1;
@@ -683,7 +702,7 @@ function frame() {
     if (b.x < -140) b.x = W + 120;
     if (b.x > W + 140) b.x = -120;
 
-    ctx.globalAlpha = b.a * breath;
+    ctx.globalAlpha = b.a * breath * (0.2 + 0.8 * skyClock);
     ctx.drawImage(SPRITES[b.sp], b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
   }
   ctx.globalAlpha = 1;
@@ -764,8 +783,11 @@ function frame() {
     const p = particles[i];
     const twinkle = 0.7 + 0.3 * Math.sin(tickCount * p.twSp + p.tw);
     const size = p.r * 10 * grow;
+    const alive = starAlive(p);
 
-    ctx.globalAlpha = Math.min(1, p.a * twinkle * (0.85 + hi * 0.6 + energy * 0.35) * breath);
+    if (alive <= 0) continue;
+
+    ctx.globalAlpha = Math.min(1, p.a * twinkle * (0.85 + hi * 0.6 + energy * 0.35) * breath) * alive;
     ctx.drawImage(SPRITES[p.sp], p.x - size / 2, p.y - size / 2, size, size);
   }
 

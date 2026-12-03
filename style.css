@@ -814,134 +814,55 @@ body.has-music .clock-hm {
   }
 }
 
-/* ============ 专注 / 计时 ============ */
+/* ============ 专注 / 计时：天空本身就是计时器 ============ */
 
 #timer {
   position: fixed;
   inset: 0;
   z-index: 4;
-  display: grid;
-  place-items: center;
   pointer-events: none;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 9vh;
   opacity: 0;
-  transition: opacity 1.5s ease;
+  transition: opacity 2s ease;
 }
 
 #timer.is-on {
   opacity: 1;
 }
 
-/* 背后一层很淡的呼吸光，让圆环不像"贴"在画面上 */
-.timer-halo {
-  position: absolute;
-  width: min(66vh, 460px);
-  height: min(66vh, 460px);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(126, 230, 204, 0.1) 0%,
-    rgba(126, 200, 255, 0.05) 44%,
-    rgba(126, 200, 255, 0) 70%
-  );
-  filter: blur(20px);
-  animation: haloBreath 7.5s ease-in-out infinite;
-}
-
-@keyframes haloBreath {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.72;
-  }
-  50% {
-    transform: scale(1.07);
-    opacity: 1;
-  }
-}
-
-#timer svg {
-  position: absolute;
-  width: min(46vh, 336px);
-  height: min(46vh, 336px);
-  transform: rotate(-90deg);
-  overflow: visible;
-}
-
-.timer-track {
-  fill: none;
-  stroke: rgba(150, 200, 230, 0.07);
-  stroke-width: 1;
-}
-
-.timer-fill {
-  fill: none;
-  stroke: url(#ringCool);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-dasharray: 703.72;
-  stroke-dashoffset: 703.72;
-  transition: stroke 1.2s ease;
-  filter: drop-shadow(0 0 6px rgba(140, 250, 220, 0.32));
-}
-
-#timer.is-warm .timer-fill {
-  stroke: url(#ringWarm);
-  filter: drop-shadow(0 0 8px rgba(255, 198, 140, 0.38));
-}
-
-.timer-dot {
-  fill: #eafff8;
-  filter: drop-shadow(0 0 6px rgba(160, 255, 230, 0.85));
-}
-
-#timer.is-warm .timer-dot {
-  fill: #ffe8c8;
-  filter: drop-shadow(0 0 6px rgba(255, 205, 150, 0.85));
-}
-
 .timer-core {
-  position: relative;
   display: grid;
   justify-items: center;
-  gap: 11px;
-  transform: translateY(-1px);
+  gap: 9px;
 }
 
+/* 只剩一行很小的数字，让"星星在减少"这件事自己说话 */
 .timer-time {
-  font-size: clamp(26px, 4.6vh, 36px);
-  font-weight: 200;
-  letter-spacing: 0.08em;
+  font-size: 13px;
+  font-weight: 300;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
   font-variant-numeric: tabular-nums;
-  color: #e9fdf6;
-  text-shadow: 0 0 28px rgba(140, 255, 222, 0.26);
+  color: rgba(226, 246, 255, 0.46);
+  text-shadow: 0 0 18px rgba(150, 255, 225, 0.16);
 }
 
 .timer-label {
-  font-size: 10px;
-  letter-spacing: 0.44em;
-  text-indent: 0.44em;
-  color: rgba(190, 225, 240, 0.42);
+  font-size: 9.5px;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  color: rgba(190, 225, 240, 0.26);
 }
 
-.timer-note {
-  position: absolute;
-  bottom: 18%;
-  font-size: 11.5px;
-  letter-spacing: 0.16em;
-  color: rgba(200, 225, 240, 0.32);
-}
-
-/* 专注时：把别的东西都压下去，只剩那一圈光 */
-body.focus-mode #stage {
-  filter: brightness(0.52) saturate(0.85);
-  transition: filter 2.4s ease;
-}
-
+/* 专注时：界面压暗，让星星的熄灭 / 点亮成为画面主角
+   画面的明暗由脚本按剩余时间直接调（见 app.js 的 dimStage），这里不再重复 */
 body.focus-mode #output,
 body.focus-mode #form,
 body.focus-mode #hud,
 body.focus-mode #verse {
-  opacity: 0.14;
+  opacity: 0.12;
   transition: opacity 1.8s ease;
 }
 
@@ -1059,12 +980,8 @@ body.focus-mode .crt {
 }
 
 @media (max-width: 560px) {
-  #timer svg {
-    width: 76vw;
-    height: 76vw;
-  }
-  .timer-note {
-    bottom: 14%;
+  #timer {
+    padding-bottom: 13vh;
   }
   .picker-chips {
     flex-wrap: wrap;
