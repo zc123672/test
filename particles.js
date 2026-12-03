@@ -1041,6 +1041,17 @@ function musicTime() {
   return audioEl ? audioEl.currentTime : 0;
 }
 
+// 有没有已经装进播放器的音源（导入的歌，或者之前放过的那首）
+function hasTrack() {
+  return !!(audioEl && audioEl.src);
+}
+
+// 把暂停中的那首接着放
+function resumeMusic() {
+  if (!hasTrack()) return Promise.reject(new Error('还没有歌'));
+  return audioEl.play();
+}
+
 function rewindMusic() {
   if (audioEl) audioEl.currentTime = 0;
 }

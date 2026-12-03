@@ -726,6 +726,9 @@ function playTrackAt(index) {
 
         print('放：' + rec.name, 'ok');
 
+        writeStore('lastTrack', index);
+        rewindMusic();
+
         startMusic(rec.blob)
           .then(function () {
             setBoost(true);
@@ -787,15 +790,15 @@ const commands = {
       ['quote', '今日一句'],
       ['stats', '页面小数据'],
       ['visits', '有几台设备来过'],
-      ['focus', '选时间，专注一会儿'],
-      ['timer', '正着计时'],
-      ['stop', '停下计时'],
+      ['focus', '倒计时：选个时长，页面安静下来'],
+      ['timer', '计时：正着走，看看用了多久'],
+      ['stop', '停下正在走的计时'],
       ['who', '换一个档案名'],
       ['add', '把自己喜欢的歌加进来'],
       ['sleep 30', '半小时后自动安静'],
       ['ls', '列一下这里有什么'],
       ['starfield', '用麦克风驱动星海'],
-      ['music', '放 music.mp3，星海跟着鼓点'],
+      ['music', '放你加进来的歌'],
       ['calm', '让音乐停在原地，星海安静下来'],
       ['clear', '清屏'],
     ];
@@ -805,7 +808,7 @@ const commands = {
     });
 
     print('');
-    print('不知道选哪个？先试 music，或者什么都不敲，坐一会儿。', 'hint');
+    print('不知道选哪个？先试 focus 选个时间，或者 add 加一首自己的歌。', 'hint');
     print('↑ ↓ 翻历史 · Tab 补全 · Ctrl+L 清屏', 'hint');
   },
 
@@ -842,52 +845,45 @@ const commands = {
       return;
     }
 
-    if (/^\d+$/.test(arg) && arg !== '0') {
+    if (/^\d+$/.test(arg)) {
       playTrackAt(parseInt(arg, 10));
       return;
     }
 
-    const restart = parts.indexOf('restart') > -1 || parts.indexOf('0') > -1;
-
     quiet = false;
     scheduleWhisper();
 
-    if (restart) {
-      rewindMusic();
-    }
-
     if (musicPlaying()) {
-      print('已经在放了 —— 星海跟着鼓点呼吸。');
-      if (restart) print('（已倒回开头）');
+      print('已经在放了 —— 星海跟着鼓点呼吸。', 'hint');
+      print('想停就输入 calm。', 'hint');
       setBoost(true);
       if (document.body) document.body.classList.add('has-music');
       return;
     }
 
-    const resuming = !restart && musicTime() > 0;
-
-    print('粒子引擎已启动。');
-    setBoost(true);
-
-    if (resuming) {
-      print('接着 ' + clock(musicTime()) + ' 的位置继续放…');
-    } else {
-      print('正在加载 music.mp3…');
+    // 之前放过、只是暂停了的，接着往下走
+    if (hasTrack() && musicTime() > 0) {
+      resumeMusic()
+        .then(function () {
+          print('接着 ' + clock(musicTime()) + ' 的位置继续放…', 'ok');
+          setBoost(true);
+          if (document.body) document.body.classList.add('has-music');
+        })
+        .catch(function (err) {
+          print('播放失败：' + err.message, 'err');
+        });
+      return;
     }
 
-    startMusic('music.mp3')
-      .then(function () {
-        print('播放中 —— 星海跟着鼓点呼吸。', 'ok');
-        print('想停就输入 calm。', 'hint');
-        if (!audioAnalysed) {
-          print('（本地双击打开时浏览器不给频谱，星海会按自己的节拍走。）', 'hint');
-        }
-        if (document.body) document.body.classList.add('has-music');
-      })
-      .catch(function (err) {
-        print('播放失败：' + err.message, 'err');
-        print('检查 music.mp3 是否和 index.html 在同一个文件夹。', 'hint');
-      });
+    const list = readStore('tracks', []);
+
+    if (!list.length) {
+      print('这个档案里还没有歌。', 'hint');
+      print('敲 add 选一个本地音频文件，它只存在你这台电脑上。', 'hint');
+      return;
+    }
+
+    playTrackAt(Math.min(readStore('lastTrack', 1) || 1, list.length));
   },
 
   calm: function () {
@@ -916,7 +912,7 @@ const commands = {
     const d = new Date();
 
     printRow([['  此刻   ', 'd'], [clockStamp(d), '']]);
-    printRow([['  状态   ', 'd'], [musicPlaying() ? '♪ music.mp3 正在放' : '安静', '']]);
+    printRow([['  状态   ', 'd'], [musicPlaying() ? '♪ 正在放你加的歌' : '安静', '']]);
     printRow([['  星海   ', 'd'], [particles.length + ' 颗星 · 这次会话 ' + elapsedText(), '']]);
   },
 
@@ -1052,19 +1048,26 @@ const commands = {
 
   sleep: function (parts) {
     const minutes = Math.max(1, Math.min(240, parseInt(parts[1], 10) || 30));
+    const list = readStore('tracks', []);
 
     if (!musicPlaying()) {
-      startMusic('music.mp3')
-        .then(function () {
-          if (document.body) document.body.classList.add('has-music');
-        })
-        .catch(function () {});
+      if (hasTrack() && musicTime() > 0) {
+        resumeMusic().catch(function () {});
+      } else if (list.length) {
+        playTrackAt(Math.min(readStore('lastTrack', 1) || 1, list.length));
+      } else {
+        print('还没有歌可以放。', 'hint');
+        print('先敲 add 加一首，再敲 sleep ' + minutes + '。', 'hint');
+        return;
+      }
     }
 
     clearTimeout(sleepTimer);
     sleepTimer = setTimeout(function () {
       fadeOutMusic(90);
     }, Math.max(0, minutes * 60 * 1000 - 90000));
+
+    if (document.body) document.body.classList.add('has-music');
 
     print(minutes + ' 分钟后，声音会自己淡掉。', 'ok');
     print('这期间页面会一直亮着，不用管它。', 'hint');
@@ -1078,9 +1081,10 @@ const commands = {
       ['quote', '今日一句'],
       ['stats', '页面数据'],
       ['visits', '访客数'],
-      ['focus', '专心一会儿'],
+      ['focus', '倒计时'],
+      ['timer', '计时'],
       ['who', '档案'],
-      ['music', '放一首歌'],
+      ['music', '放你加的歌'],
     ];
 
     rows.forEach(function (row) {
@@ -1469,6 +1473,7 @@ function boot() {
 
   print('');
   print('这儿不用做什么，待着就好 —— 想看看能做什么，敲 help。', 'hint');
+  print('想安静一会儿：focus 选个时长倒计时；只想看用了多久：timer 正着计时。', 'hint');
 
   scheduleWhisper();
   scheduleVerse(12000);
