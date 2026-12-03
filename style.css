@@ -856,8 +856,7 @@ body.has-music .clock-hm {
   color: rgba(190, 225, 240, 0.26);
 }
 
-/* 专注时：界面压暗，让星星的熄灭 / 点亮成为画面主角
-   画面的明暗由脚本按剩余时间直接调（见 app.js 的 dimStage），这里不再重复 */
+/* 专注时：界面文字压暗，画面留给中间的沙漏 */
 body.focus-mode #output,
 body.focus-mode #form,
 body.focus-mode #hud,

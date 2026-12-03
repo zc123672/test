@@ -583,6 +583,220 @@ function onBeat() {
   energyTarget = Math.min(1, energyTarget + 0.18);
 }
 
+/* ---------- 银河沙漏：星星从上漏到下，漏完就结束 ---------- */
+
+const HG = {
+  on: false,
+  down: true, // true：上往下漏（倒计时）；false：下往上浮（正计时）
+  progress: 0,
+  grains: [],
+  motes: [],
+};
+
+function hgGeom() {
+  const h = Math.min(H * 0.54, 440);
+  const r = Math.min(W * 0.17, h * 0.32);
+
+  return {
+    cx: W / 2,
+    cy: H / 2,
+    r: r,
+    top: H / 2 - h / 2,
+    bottom: H / 2 + h / 2,
+    half: h / 2,
+  };
+}
+
+function buildHourglass() {
+  const g = hgGeom();
+  const ROWS = 9;
+  const upper = [];
+  const lower = [];
+
+  for (let row = 0; row < ROWS; row++) {
+    const f = (row + 0.5) / ROWS; // 0 靠外，1 靠颈
+    const rad = g.r * (1 - f);
+    const count = Math.max(1, Math.round(2 + (rad / g.r) * 6));
+
+    for (let k = 0; k < count; k++) {
+      const t = count === 1 ? 0 : (k / (count - 1)) * 2 - 1;
+      const jx = (Math.random() - 0.5) * 3;
+      const jy = (Math.random() - 0.5) * (g.half / ROWS) * 0.55;
+
+      upper.push({ x: g.cx + t * rad * 0.92 + jx, y: g.top + f * g.half + jy });
+      lower.push({ x: g.cx + t * rad * 0.92 + jx, y: g.bottom - f * g.half + jy });
+    }
+  }
+
+  const total = upper.length;
+
+  HG.grains = upper.map(function (up, i) {
+    return {
+      ux: up.x,
+      uy: up.y,
+      lx: lower[i].x,
+      ly: lower[i].y,
+      rel: i / total,
+      dur: 800 + Math.random() * 700,
+      t0: 0,
+      r: 0.55 + Math.random() * 1.15,
+      sp: Math.floor(Math.random() * SPRITES.length),
+      tw: Math.random() * 6.28,
+      twSp: 0.008 + Math.random() * 0.02,
+    };
+  });
+
+  HG.motes = [];
+}
+
+function startHourglass(down) {
+  buildHourglass();
+  HG.on = true;
+  HG.down = !!down;
+  HG.progress = 0;
+}
+
+function setHourglassProgress(value) {
+  HG.progress = Math.max(0, Math.min(1, value));
+}
+
+function stopHourglass() {
+  HG.on = false;
+  HG.motes.length = 0;
+}
+
+// 某颗星此刻在哪儿：还没轮到就待着，轮到了就沿弧线穿过瓶颈
+function hourglassGrain(gr, now) {
+  const g = hgGeom();
+  const sx = HG.down ? gr.ux : gr.lx;
+  const sy = HG.down ? gr.uy : gr.ly;
+  const ex = HG.down ? gr.lx : gr.ux;
+  const ey = HG.down ? gr.ly : gr.uy;
+
+  if (HG.progress < gr.rel) return { x: sx, y: sy, moving: false };
+
+  if (!gr.t0) gr.t0 = now;
+
+  const u = Math.min(1, (now - gr.t0) / gr.dur);
+
+  if (u >= 1) return { x: ex, y: ey, moving: false };
+
+  const mx = g.cx + (ex - g.cx) * 0.08;
+  const inv = 1 - u;
+
+  return {
+    x: inv * inv * sx + 2 * inv * u * mx + u * u * ex,
+    y: inv * inv * sy + 2 * inv * u * g.cy + u * u * ey,
+    moving: true,
+  };
+}
+
+function drawHourglass() {
+  if (!HG.on) return;
+
+  const g = hgGeom();
+  const now = Date.now();
+  const p = HG.progress;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 玻璃：两条很淡的弧 + 上下封口
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(150, 215, 245, 0.09)';
+
+  ctx.beginPath();
+  ctx.moveTo(g.cx - g.r, g.top);
+  ctx.quadraticCurveTo(g.cx - g.r * 0.84, g.cy - g.half * 0.44, g.cx, g.cy);
+  ctx.quadraticCurveTo(g.cx + g.r * 0.84, g.cy + g.half * 0.44, g.cx + g.r, g.bottom);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(g.cx + g.r, g.top);
+  ctx.quadraticCurveTo(g.cx + g.r * 0.84, g.cy - g.half * 0.44, g.cx, g.cy);
+  ctx.quadraticCurveTo(g.cx - g.r * 0.84, g.cy + g.half * 0.44, g.cx - g.r, g.bottom);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(g.cx - g.r, g.top);
+  ctx.lineTo(g.cx + g.r, g.top);
+  ctx.moveTo(g.cx - g.r, g.bottom);
+  ctx.lineTo(g.cx + g.r, g.bottom);
+  ctx.stroke();
+
+  // 瓶颈的一团光
+  const neck = ctx.createRadialGradient(g.cx, g.cy, 0, g.cx, g.cy, g.r * 0.4);
+  neck.addColorStop(0, 'rgba(190, 255, 240, 0.14)');
+  neck.addColorStop(1, 'rgba(190, 255, 240, 0)');
+  ctx.fillStyle = neck;
+  ctx.beginPath();
+  ctx.arc(g.cx, g.cy, g.r * 0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 下半部越积越亮
+  const filled = HG.down ? p : 1 - p;
+  const pile = ctx.createRadialGradient(
+    g.cx,
+    g.bottom - g.half * 0.36,
+    0,
+    g.cx,
+    g.bottom - g.half * 0.36,
+    g.r * 1.5
+  );
+  pile.addColorStop(0, 'rgba(150, 245, 225, ' + (0.02 + filled * 0.1) + ')');
+  pile.addColorStop(1, 'rgba(150, 245, 225, 0)');
+  ctx.fillStyle = pile;
+  ctx.fillRect(g.cx - g.r * 1.6, g.cy, g.r * 3.2, g.half * 1.2);
+
+  // 星粒
+  for (let i = 0; i < HG.grains.length; i++) {
+    const gr = HG.grains[i];
+    const pos = hourglassGrain(gr, now);
+    const twinkle = 0.72 + 0.28 * Math.sin(tickCount * gr.twSp + gr.tw);
+    const size = gr.r * (pos.moving ? 6.4 : 4.6);
+
+    ctx.globalAlpha = (pos.moving ? 0.95 : 0.62) * twinkle;
+    ctx.drawImage(SPRITES[gr.sp], pos.x - size / 2, pos.y - size / 2, size, size);
+  }
+
+  ctx.globalAlpha = 1;
+
+  // 脖子处的细流
+  if (p > 0.01 && p < 0.99 && Math.random() < 0.55) {
+    HG.motes.push({
+      x: g.cx + (Math.random() - 0.5) * 4,
+      y: g.cy + 2,
+      vx: (Math.random() - 0.5) * 0.12,
+      vy: 0.55 + Math.random() * 0.9,
+      life: 1,
+      decay: 0.012 + Math.random() * 0.01,
+      r: 0.5 + Math.random() * 1.1,
+    });
+  }
+
+  for (let i = HG.motes.length - 1; i >= 0; i--) {
+    const m = HG.motes[i];
+
+    m.x += m.vx;
+    m.y += m.vy;
+    m.life -= m.decay;
+
+    if (m.life <= 0 || m.y > g.bottom) {
+      HG.motes.splice(i, 1);
+      continue;
+    }
+
+    ctx.globalAlpha = m.life * 0.7;
+    ctx.fillStyle = 'rgba(200, 250, 240, ' + m.life * 0.6 + ')';
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
 function frame() {
   phase = currentPhase();
 
@@ -872,6 +1086,9 @@ function frame() {
 
   // 文案的星尘
   drawVerseFx();
+
+  // 银河沙漏（只在计时的时候出现）
+  drawHourglass();
 
   // 跟着你的小星星：慢半拍地飘过去，你停它也停
   if (mouse.x > -1000 && mouse.y > -1000) {

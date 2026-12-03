@@ -414,20 +414,6 @@ function duration(seconds) {
   return h > 0 ? h + ':' + pad(m) + ':' + pad(s) : m + ':' + pad(s);
 }
 
-// 整片天的明暗（0.5 = 最暗时仍留一点轮廓，1 = 正常）
-const stageEl = document.getElementById('stage');
-
-function dimStage(value) {
-  if (!stageEl || !stageEl.style) return;
-
-  if (value >= 0.995) {
-    stageEl.style.filter = '';
-    return;
-  }
-
-  stageEl.style.filter = 'brightness(' + value.toFixed(3) + ') saturate(' + (0.86 + value * 0.14).toFixed(3) + ')';
-}
-
 function paintTimer() {
   if (timerMode === 'focus') {
     const left = Math.max(0, focusEnd - Date.now());
@@ -435,9 +421,8 @@ function paintTimer() {
 
     if (timerTime) timerTime.textContent = duration(left / 1000);
 
-    // 星星一颗颗熄灭：走完就只剩很淡的一点底光
-    setSkyClock(0.06 + ratio * 0.94);
-    dimStage(0.5 + ratio * 0.5);
+    // 上半部的星一颗颗漏到下半部，漏完就结束
+    setHourglassProgress(1 - ratio);
 
     if (timerLabel && left <= 300000) timerLabel.textContent = '快到了';
     if (left <= 0) finishTimer();
@@ -450,10 +435,8 @@ function paintTimer() {
 
     if (timerTime) timerTime.textContent = duration(elapsed / 1000);
 
-    // 星星一颗颗点亮：越久，夜空越满
-    const filled = Math.min(1, elapsed / WATCH_FULL_MS);
-    setSkyClock(0.06 + filled * 0.94);
-    dimStage(0.5 + filled * 0.5);
+    // 反着来：越久，下半部的星越多地浮回上半部
+    setHourglassProgress(Math.min(1, elapsed / WATCH_FULL_MS));
   }
 }
 
@@ -470,8 +453,7 @@ function beginTimer(mode) {
 
   if (timerLabel) timerLabel.textContent = mode === 'focus' ? '专注' : '计时';
 
-  setSkyClock(mode === 'focus' ? 1 : 0.06);
-  dimStage(mode === 'focus' ? 1 : 0.5);
+  startHourglass(mode === 'focus');
   setFocus(true);
   paintTimer();
 
@@ -527,8 +509,7 @@ function finishTimer(silent) {
     timerBox.hidden = true;
   }
   setFocus(false);
-  setSkyClock(1);
-  dimStage(1);
+  stopHourglass();
 
   if (silent) {
     print('停在这儿了。', 'hint');
