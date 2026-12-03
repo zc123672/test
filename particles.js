@@ -594,8 +594,8 @@ const HG = {
 };
 
 function hgGeom() {
-  const h = Math.min(H * 0.54, 440);
-  const r = Math.min(W * 0.17, h * 0.32);
+  const h = Math.min(H * 0.68, 580);
+  const r = Math.min(W * 0.24, h * 0.36);
 
   return {
     cx: W / 2,
@@ -609,19 +609,22 @@ function hgGeom() {
 
 function buildHourglass() {
   const g = hgGeom();
-  const ROWS = 9;
+  const ROWS = 11;
   const upper = [];
   const lower = [];
+  const upperCy = g.cy - g.half * 0.5;
+  const lowerCy = g.cy + g.half * 0.5;
+  const SQUASH = 0.62;
 
   for (let row = 0; row < ROWS; row++) {
     const f = (row + 0.5) / ROWS; // 0 靠外，1 靠颈
     const rad = g.r * (1 - f);
-    const count = Math.max(1, Math.round(2 + (rad / g.r) * 6));
+    const count = Math.max(2, Math.round(3 + (rad / g.r) * 9));
 
     for (let k = 0; k < count; k++) {
       const t = count === 1 ? 0 : (k / (count - 1)) * 2 - 1;
       const jx = (Math.random() - 0.5) * 3;
-      const jy = (Math.random() - 0.5) * (g.half / ROWS) * 0.55;
+      const jy = (Math.random() - 0.5) * (g.half / ROWS) * 0.5;
 
       upper.push({ x: g.cx + t * rad * 0.92 + jx, y: g.top + f * g.half + jy });
       lower.push({ x: g.cx + t * rad * 0.92 + jx, y: g.bottom - f * g.half + jy });
@@ -631,15 +634,24 @@ function buildHourglass() {
   const total = upper.length;
 
   HG.grains = upper.map(function (up, i) {
+    const low = lower[i];
+
     return {
       ux: up.x,
       uy: up.y,
-      lx: lower[i].x,
-      ly: lower[i].y,
+      lx: low.x,
+      ly: low.y,
+      // 绕竖轴慢慢转的旋臂参数
+      ox: (up.x - g.cx) * 1.0,
+      oy: (up.y - upperCy) / SQUASH,
+      lox: (low.x - g.cx) * 1.0,
+      loy: (low.y - lowerCy) / SQUASH,
+      ang: Math.random() * Math.PI * 2,
+      spin: 0.0016 + Math.random() * 0.0034,
       rel: i / total,
-      dur: 800 + Math.random() * 700,
+      dur: 900 + Math.random() * 800,
       t0: 0,
-      r: 0.55 + Math.random() * 1.15,
+      r: 0.6 + Math.random() * 1.25,
       sp: Math.floor(Math.random() * SPRITES.length),
       tw: Math.random() * 6.28,
       twSp: 0.008 + Math.random() * 0.02,
@@ -668,10 +680,23 @@ function stopHourglass() {
 // 某颗星此刻在哪儿：还没轮到就待着，轮到了就沿弧线穿过瓶颈
 function hourglassGrain(gr, now) {
   const g = hgGeom();
-  const sx = HG.down ? gr.ux : gr.lx;
-  const sy = HG.down ? gr.uy : gr.ly;
-  const ex = HG.down ? gr.lx : gr.ux;
-  const ey = HG.down ? gr.ly : gr.uy;
+  const SQUASH = 0.62;
+  const upperCy = g.cy - g.half * 0.5;
+  const lowerCy = g.cy + g.half * 0.5;
+  const a = gr.ang + tickCount * gr.spin;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+
+  // 上下两团星各自绕竖轴慢慢转，像两条旋臂
+  const upX = g.cx + gr.ox * cos - gr.oy * SQUASH * sin;
+  const upY = upperCy + (gr.ox * sin + gr.oy * cos) * SQUASH;
+  const loX = g.cx + gr.lox * cos - gr.loy * SQUASH * sin;
+  const loY = lowerCy + (gr.lox * sin + gr.loy * cos) * SQUASH;
+
+  const sx = HG.down ? upX : loX;
+  const sy = HG.down ? upY : loY;
+  const ex = HG.down ? loX : upX;
+  const ey = HG.down ? loY : upY;
 
   if (HG.progress < gr.rel) return { x: sx, y: sy, moving: false };
 
@@ -681,7 +706,7 @@ function hourglassGrain(gr, now) {
 
   if (u >= 1) return { x: ex, y: ey, moving: false };
 
-  const mx = g.cx + (ex - g.cx) * 0.08;
+  const mx = g.cx + (ex - g.cx) * 0.06;
   const inv = 1 - u;
 
   return {
@@ -691,19 +716,10 @@ function hourglassGrain(gr, now) {
   };
 }
 
-function drawHourglass() {
-  if (!HG.on) return;
-
-  const g = hgGeom();
-  const now = Date.now();
-  const p = HG.progress;
-
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-
-  // 玻璃：两条很淡的弧 + 上下封口
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = 'rgba(150, 215, 245, 0.09)';
+// 沙漏的玻璃：两条弧 + 上下封口
+function hourglassGlass(g, width, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
 
   ctx.beginPath();
   ctx.moveTo(g.cx - g.r, g.top);
@@ -723,57 +739,115 @@ function drawHourglass() {
   ctx.moveTo(g.cx - g.r, g.bottom);
   ctx.lineTo(g.cx + g.r, g.bottom);
   ctx.stroke();
+}
+
+function drawHourglass() {
+  if (!HG.on) return;
+
+  const g = hgGeom();
+  const now = Date.now();
+  const p = HG.progress;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  const upperCy = g.cy - g.half * 0.5;
+  const lowerCy = g.cy + g.half * 0.5;
+  const filled = HG.down ? p : 1 - p;
+
+  // 整只沙漏外面裹一层银白的光
+  const halo = ctx.createRadialGradient(g.cx, g.cy, g.r * 0.15, g.cx, g.cy, g.r * 2.6);
+  halo.addColorStop(0, 'rgba(214, 236, 255, 0.12)');
+  halo.addColorStop(0.5, 'rgba(178, 208, 236, 0.05)');
+  halo.addColorStop(1, 'rgba(178, 208, 236, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(g.cx - g.r * 2.6, g.cy - g.half * 1.5, g.r * 5.2, g.half * 3);
+
+  // 玻璃：一道宽的柔光 + 一道细的银线
+  hourglassGlass(g, 7, 'rgba(198, 224, 250, 0.055)');
+  hourglassGlass(g, 1.6, 'rgba(236, 247, 255, 0.4)');
+
+  // 上下边缘的高光，让银器有反光的感觉
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(g.cx - g.r * 0.98, g.top + 1);
+  ctx.lineTo(g.cx - g.r * 0.4, g.top + 1);
+  ctx.moveTo(g.cx + g.r * 0.4, g.bottom - 1);
+  ctx.lineTo(g.cx + g.r * 0.98, g.bottom - 1);
+  ctx.stroke();
 
   // 瓶颈的一团光
-  const neck = ctx.createRadialGradient(g.cx, g.cy, 0, g.cx, g.cy, g.r * 0.4);
-  neck.addColorStop(0, 'rgba(190, 255, 240, 0.14)');
-  neck.addColorStop(1, 'rgba(190, 255, 240, 0)');
+  const neck = ctx.createRadialGradient(g.cx, g.cy, 0, g.cx, g.cy, g.r * 0.5);
+  neck.addColorStop(0, 'rgba(228, 246, 255, 0.22)');
+  neck.addColorStop(1, 'rgba(228, 246, 255, 0)');
   ctx.fillStyle = neck;
   ctx.beginPath();
-  ctx.arc(g.cx, g.cy, g.r * 0.4, 0, Math.PI * 2);
+  ctx.arc(g.cx, g.cy, g.r * 0.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // 下半部越积越亮
-  const filled = HG.down ? p : 1 - p;
+  // 下半部积起来的光，越满越亮
   const pile = ctx.createRadialGradient(
     g.cx,
-    g.bottom - g.half * 0.36,
+    g.bottom - g.half * 0.3,
     0,
     g.cx,
-    g.bottom - g.half * 0.36,
-    g.r * 1.5
+    g.bottom - g.half * 0.3,
+    g.r * 1.7
   );
-  pile.addColorStop(0, 'rgba(150, 245, 225, ' + (0.02 + filled * 0.1) + ')');
-  pile.addColorStop(1, 'rgba(150, 245, 225, 0)');
+  pile.addColorStop(0, 'rgba(222, 241, 255, ' + (0.03 + filled * 0.16) + ')');
+  pile.addColorStop(1, 'rgba(222, 241, 255, 0)');
   ctx.fillStyle = pile;
-  ctx.fillRect(g.cx - g.r * 1.6, g.cy, g.r * 3.2, g.half * 1.2);
+  ctx.fillRect(g.cx - g.r * 1.7, g.cy, g.r * 3.4, g.half * 1.3);
 
-  // 星粒
+  // 星粒：银白的小光点，转动的时候整团一起流动
   for (let i = 0; i < HG.grains.length; i++) {
     const gr = HG.grains[i];
     const pos = hourglassGrain(gr, now);
-    const twinkle = 0.72 + 0.28 * Math.sin(tickCount * gr.twSp + gr.tw);
-    const size = gr.r * (pos.moving ? 6.4 : 4.6);
+    const twinkle = 0.7 + 0.3 * Math.sin(tickCount * gr.twSp + gr.tw);
+    const size = gr.r * (pos.moving ? 7.4 : 5.4);
 
-    ctx.globalAlpha = (pos.moving ? 0.95 : 0.62) * twinkle;
+    ctx.globalAlpha = (pos.moving ? 1 : 0.74) * twinkle;
     ctx.drawImage(SPRITES[gr.sp], pos.x - size / 2, pos.y - size / 2, size, size);
+
+    ctx.globalAlpha = 0.5 * twinkle;
+    ctx.fillStyle = 'rgba(250, 253, 255, 0.9)';
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, gr.r * 0.5, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   ctx.globalAlpha = 1;
 
-  // 脖子处的细流
-  if (p > 0.01 && p < 0.99 && Math.random() < 0.55) {
-    HG.motes.push({
-      x: g.cx + (Math.random() - 0.5) * 4,
-      y: g.cy + 2,
-      vx: (Math.random() - 0.5) * 0.12,
-      vy: 0.55 + Math.random() * 0.9,
-      life: 1,
-      decay: 0.012 + Math.random() * 0.01,
-      r: 0.5 + Math.random() * 1.1,
-    });
+  // 从瓶颈往下淌的细流：一根发亮的银线 + 星尘
+  if (p > 0.004 && p < 0.996) {
+    const pileY = g.bottom - g.half * 0.9 * filled;
+    const thread = ctx.createLinearGradient(0, g.cy, 0, pileY);
+    thread.addColorStop(0, 'rgba(242, 251, 255, 0.4)');
+    thread.addColorStop(1, 'rgba(200, 230, 250, 0)');
+    ctx.strokeStyle = thread;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(g.cx, g.cy);
+    ctx.lineTo(g.cx, pileY);
+    ctx.stroke();
+
+    for (let s = 0; s < 2; s++) {
+      if (Math.random() < 0.85) {
+        HG.motes.push({
+          x: g.cx + (Math.random() - 0.5) * 5,
+          y: g.cy + Math.random() * 10,
+          vx: (Math.random() - 0.5) * 0.14,
+          vy: 0.7 + Math.random() * 1.1,
+          life: 1,
+          decay: 0.014 + Math.random() * 0.012,
+          r: 0.5 + Math.random() * 1.2,
+        });
+      }
+    }
   }
 
+  // 流下来的星尘画成一条短线，像拖着一小截尾巴
   for (let i = HG.motes.length - 1; i >= 0; i--) {
     const m = HG.motes[i];
 
@@ -786,11 +860,13 @@ function drawHourglass() {
       continue;
     }
 
-    ctx.globalAlpha = m.life * 0.7;
-    ctx.fillStyle = 'rgba(200, 250, 240, ' + m.life * 0.6 + ')';
+    ctx.globalAlpha = m.life;
+    ctx.strokeStyle = 'rgba(240, 250, 255, ' + m.life * 0.55 + ')';
+    ctx.lineWidth = m.r;
     ctx.beginPath();
-    ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(m.x, m.y);
+    ctx.lineTo(m.x, m.y - m.vy * 7);
+    ctx.stroke();
   }
 
   ctx.globalAlpha = 1;
