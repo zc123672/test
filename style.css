@@ -814,7 +814,7 @@ body.has-music .clock-hm {
   }
 }
 
-/* ============ 专注倒计时 ============ */
+/* ============ 专注 / 计时 ============ */
 
 #timer {
   position: fixed;
@@ -824,59 +824,111 @@ body.has-music .clock-hm {
   place-items: center;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 1.6s ease;
+  transition: opacity 1.5s ease;
 }
 
 #timer.is-on {
   opacity: 1;
 }
 
+/* 背后一层很淡的呼吸光，让圆环不像"贴"在画面上 */
+.timer-halo {
+  position: absolute;
+  width: min(66vh, 460px);
+  height: min(66vh, 460px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(126, 230, 204, 0.1) 0%,
+    rgba(126, 200, 255, 0.05) 44%,
+    rgba(126, 200, 255, 0) 70%
+  );
+  filter: blur(20px);
+  animation: haloBreath 7.5s ease-in-out infinite;
+}
+
+@keyframes haloBreath {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+}
+
 #timer svg {
   position: absolute;
-  width: min(52vh, 380px);
-  height: min(52vh, 380px);
+  width: min(46vh, 336px);
+  height: min(46vh, 336px);
   transform: rotate(-90deg);
   overflow: visible;
 }
 
 .timer-track {
   fill: none;
-  stroke: rgba(160, 210, 240, 0.1);
+  stroke: rgba(150, 200, 230, 0.07);
   stroke-width: 1;
 }
 
 .timer-fill {
   fill: none;
-  stroke: rgba(186, 255, 233, 0.75);
-  stroke-width: 2;
+  stroke: url(#ringCool);
+  stroke-width: 1.6;
   stroke-linecap: round;
-  stroke-dasharray: 653.45;
-  stroke-dashoffset: 0;
-  filter: drop-shadow(0 0 7px rgba(150, 255, 220, 0.45));
-  transition: stroke 1.4s ease, filter 1.4s ease;
+  stroke-dasharray: 703.72;
+  stroke-dashoffset: 703.72;
+  transition: stroke 1.2s ease;
+  filter: drop-shadow(0 0 6px rgba(140, 250, 220, 0.32));
 }
 
 #timer.is-warm .timer-fill {
-  stroke: rgba(255, 213, 158, 0.85);
-  filter: drop-shadow(0 0 9px rgba(255, 200, 140, 0.5));
+  stroke: url(#ringWarm);
+  filter: drop-shadow(0 0 8px rgba(255, 198, 140, 0.38));
+}
+
+.timer-dot {
+  fill: #eafff8;
+  filter: drop-shadow(0 0 6px rgba(160, 255, 230, 0.85));
+}
+
+#timer.is-warm .timer-dot {
+  fill: #ffe8c8;
+  filter: drop-shadow(0 0 6px rgba(255, 205, 150, 0.85));
+}
+
+.timer-core {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 11px;
+  transform: translateY(-1px);
 }
 
 .timer-time {
-  position: relative;
-  font-size: 15px;
-  letter-spacing: 0.26em;
-  color: #dcf8ee;
-  text-shadow: 0 0 20px rgba(150, 255, 220, 0.35);
-  opacity: 0.9;
-  transform: translateY(2px);
+  font-size: clamp(26px, 4.6vh, 36px);
+  font-weight: 200;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: #e9fdf6;
+  text-shadow: 0 0 28px rgba(140, 255, 222, 0.26);
+}
+
+.timer-label {
+  font-size: 10px;
+  letter-spacing: 0.44em;
+  text-indent: 0.44em;
+  color: rgba(190, 225, 240, 0.42);
 }
 
 .timer-note {
   position: absolute;
-  bottom: 21%;
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  color: rgba(200, 225, 240, 0.42);
+  bottom: 18%;
+  font-size: 11.5px;
+  letter-spacing: 0.16em;
+  color: rgba(200, 225, 240, 0.32);
 }
 
 /* 专注时：把别的东西都压下去，只剩那一圈光 */
@@ -898,12 +950,128 @@ body.focus-mode .crt {
   transition: opacity 1.8s ease;
 }
 
+/* ============ 选时间 ============ */
+
+#picker {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: rgba(4, 10, 18, 0.42);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+#picker.is-on {
+  opacity: 1;
+}
+
+#picker[hidden] {
+  display: none;
+}
+
+.picker-inner {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+  padding: 30px 34px 24px;
+  border-radius: 20px;
+  border: 1px solid rgba(160, 220, 255, 0.12);
+  background: rgba(10, 20, 32, 0.6);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transform: translateY(8px) scale(0.99);
+  transition: transform 0.5s ease;
+}
+
+#picker.is-on .picker-inner {
+  transform: translateY(0) scale(1);
+}
+
+.picker-title {
+  font-size: 11.5px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: rgba(200, 230, 245, 0.48);
+}
+
+.picker-chips {
+  display: flex;
+  gap: 9px;
+}
+
+.picker-chips button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 62px;
+  padding: 12px 0 10px;
+  border-radius: 13px;
+  border: 1px solid rgba(160, 220, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: #dcf7ef;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: border-color 0.35s ease, background 0.35s ease, transform 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+.picker-chips button span {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: rgba(190, 225, 240, 0.38);
+}
+
+.picker-chips button:hover,
+.picker-chips button:focus-visible {
+  border-color: rgba(150, 255, 225, 0.42);
+  background: rgba(140, 255, 220, 0.07);
+  box-shadow: 0 0 22px rgba(120, 240, 205, 0.13);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.picker-hint {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: rgba(190, 220, 235, 0.28);
+}
+
+.picker-cancel {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: rgba(190, 220, 235, 0.4);
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+
+.picker-cancel:hover {
+  color: rgba(220, 245, 255, 0.75);
+}
+
 @media (max-width: 560px) {
   #timer svg {
-    width: 74vw;
-    height: 74vw;
+    width: 76vw;
+    height: 76vw;
   }
   .timer-note {
-    bottom: 15%;
+    bottom: 14%;
+  }
+  .picker-chips {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 300px;
+  }
+  .picker-inner {
+    padding: 26px 22px 20px;
   }
 }

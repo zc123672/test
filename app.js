@@ -384,72 +384,132 @@ document.addEventListener('click', function (event) {
   input.focus();
 });
 
-/* ---------- 专注倒计时 ---------- */
+/* ---------- 专注 / 计时 ---------- */
 
 const timerBox = document.getElementById('timer');
 const timerTime = timerBox ? timerBox.querySelector('.timer-time') : null;
+const timerLabel = timerBox ? timerBox.querySelector('.timer-label') : null;
 const timerFill = timerBox ? timerBox.querySelector('.timer-fill') : null;
-const RING_CIRC = 2 * Math.PI * 104;
+const timerDot = timerBox ? timerBox.querySelector('.timer-dot') : null;
+const pickerBox = document.getElementById('picker');
 
+const RING_CIRC = 2 * Math.PI * 112;
+
+let timerMode = null; // 'focus' 倒计时 / 'watch' 正计时
 let focusTimer = null;
 let focusOn = false;
 let focusEnd = 0;
 let focusTotal = 0;
+let watchStart = 0;
+let pickerOn = false;
 
-function focusRemain() {
-  return Math.max(0, focusEnd - Date.now());
+function duration(seconds) {
+  const total = Math.max(0, Math.floor(seconds || 0));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = function (n) {
+    return n < 10 ? '0' + n : String(n);
+  };
+
+  return h > 0 ? h + ':' + pad(m) + ':' + pad(s) : m + ':' + pad(s);
+}
+
+// remain：环上还要亮多少（0~1）；progress：光点走到哪儿（0~1）
+function setRing(remain, progress) {
+  if (timerFill) timerFill.style.strokeDashoffset = String(RING_CIRC * (1 - remain));
+
+  if (timerDot) {
+    const ang = progress * Math.PI * 2;
+    timerDot.setAttribute('cx', String(120 + 112 * Math.cos(ang)));
+    timerDot.setAttribute('cy', String(120 + 112 * Math.sin(ang)));
+  }
 }
 
 function paintTimer() {
-  const left = focusRemain();
-  const sec = Math.ceil(left / 1000);
-
-  if (timerTime) timerTime.textContent = clock(sec);
-
-  if (timerFill) {
+  if (timerMode === 'focus') {
+    const left = Math.max(0, focusEnd - Date.now());
     const ratio = focusTotal > 0 ? left / (focusTotal * 1000) : 0;
-    timerFill.style.strokeDashoffset = String(RING_CIRC * (1 - ratio));
-  }
 
-  if (timerBox && left <= 300000) timerBox.classList.add('is-warm');
+    if (timerTime) timerTime.textContent = duration(left / 1000);
+    setRing(ratio, 1 - ratio);
 
-  if (left <= 0) finishFocus();
-}
+    if (timerBox && left <= 300000) timerBox.classList.add('is-warm');
+    if (left <= 0) finishTimer();
 
-function startFocus(minutes) {
-  if (focusOn) {
-    print('已经在专注里了，还剩 ' + clock(Math.ceil(focusRemain() / 1000)) + '。', 'hint');
     return;
   }
 
+  if (timerMode === 'watch') {
+    const elapsed = Date.now() - watchStart;
+
+    if (timerTime) timerTime.textContent = duration(elapsed / 1000);
+
+    const frac = (elapsed / 60000) % 1;
+    setRing(1 - frac, frac);
+  }
+}
+
+function beginTimer(mode) {
+  timerMode = mode;
   focusOn = true;
 
-  focusTotal = minutes * 60;
-  focusEnd = Date.now() + focusTotal * 1000;
-
   if (document.body) document.body.classList.add('focus-mode');
+
   if (timerBox) {
     timerBox.hidden = false;
     timerBox.classList.add('is-on');
     timerBox.classList.remove('is-warm');
   }
+
+  if (timerLabel) timerLabel.textContent = mode === 'focus' ? '专注' : '计时';
+
   setFocus(true);
-
   paintTimer();
-  focusTimer = setInterval(paintTimer, 250);
 
-  print('开始专注 ' + minutes + ' 分钟。', 'ok');
-  print('这期间页面会安静下来，什么也做不了 —— 敲 stop 可以提前结束。', 'hint');
+  clearInterval(focusTimer);
+  focusTimer = setInterval(paintTimer, 200);
 }
 
-function finishFocus(quietEnd) {
+function startFocus(minutes) {
+  if (focusOn) {
+    print('正在计时中 —— 先敲 stop。', 'hint');
+    return;
+  }
+
+  focusTotal = minutes * 60;
+  focusEnd = Date.now() + focusTotal * 1000;
+
+  beginTimer('focus');
+
+  print('开始专注 ' + minutes + ' 分钟。', 'ok');
+  print('这期间页面会安静下来 —— 敲 stop 可以提前结束。', 'hint');
+}
+
+function startWatch() {
+  if (focusOn) {
+    finishTimer(true);
+    return;
+  }
+
+  watchStart = Date.now();
+  beginTimer('watch');
+
+  print('开始计时。再敲一次 timer 或者 stop 就停。', 'ok');
+}
+
+function finishTimer(silent) {
   if (!focusOn) return;
+
+  const wasFocus = timerMode === 'focus';
+  const minutes = wasFocus
+    ? Math.round(focusTotal / 60)
+    : Math.max(0, Math.round((Date.now() - watchStart) / 60000));
 
   clearInterval(focusTimer);
   focusTimer = null;
   focusOn = false;
-
-  const minutes = Math.round(focusTotal / 60);
+  timerMode = null;
   focusTotal = 0;
   focusEnd = 0;
 
@@ -461,8 +521,13 @@ function finishFocus(quietEnd) {
   }
   setFocus(false);
 
-  if (quietEnd) {
+  if (silent) {
     print('停在这儿了。', 'hint');
+    return;
+  }
+
+  if (minutes < 1) {
+    print('不到一分钟，先不记了。', 'hint');
     return;
   }
 
@@ -473,8 +538,8 @@ function finishFocus(quietEnd) {
   focusBloom(window.innerWidth / 2, window.innerHeight / 2);
   chime();
 
-  print(minutes + ' 分钟，完成了。', 'ok');
-  print('今天专注了 ' + todayFocusMinutes() + ' 分钟，一共 ' + done.length + ' 次。', 'hint');
+  print(minutes + ' 分钟。' + (wasFocus ? '完成了。' : ''), 'ok');
+  print('今天一共 ' + todayFocusMinutes() + ' 分钟，' + done.length + ' 次。', 'hint');
 }
 
 function todayFocusMinutes() {
@@ -486,6 +551,71 @@ function todayFocusMinutes() {
     return item.at >= start.getTime() ? sum + item.minutes : sum;
   }, 0);
 }
+
+/* ---------- 选时间 ---------- */
+
+function openPicker() {
+  if (!pickerBox) {
+    startFocus(25);
+    return;
+  }
+
+  pickerOn = true;
+  pickerBox.hidden = false;
+
+  // 先让浏览器画一帧，再挂上 is-on，过渡才会从透明淡进来
+  setTimeout(function () {
+    pickerBox.classList.add('is-on');
+  }, 20);
+}
+
+function closePicker() {
+  if (!pickerBox || !pickerOn) return;
+
+  pickerOn = false;
+  pickerBox.classList.remove('is-on');
+
+  setTimeout(function () {
+    pickerBox.hidden = true;
+  }, 520);
+}
+
+if (pickerBox) {
+  pickerBox.addEventListener('click', function (event) {
+    const target = event.target;
+    const chip = target && target.closest ? target.closest('[data-min]') : null;
+
+    if (chip) {
+      closePicker();
+      startFocus(parseInt(chip.getAttribute('data-min'), 10));
+      return;
+    }
+
+    if (target === pickerBox || (target.closest && target.closest('.picker-cancel'))) {
+      closePicker();
+    }
+  });
+}
+
+document.addEventListener('keydown', function (event) {
+  if (!pickerOn) return;
+
+  if (event.key === 'Escape') {
+    closePicker();
+    return;
+  }
+
+  const n = parseInt(event.key, 10);
+
+  if (n >= 1 && n <= 5 && pickerBox) {
+    const chip = pickerBox.querySelectorAll('[data-min]')[n - 1];
+
+    if (chip) {
+      closePicker();
+      startFocus(parseInt(chip.getAttribute('data-min'), 10));
+    }
+  }
+});
 
 /* ---------- 导入的歌：存在浏览器本地，不上传 ---------- */
 
@@ -657,8 +787,9 @@ const commands = {
       ['quote', '今日一句'],
       ['stats', '页面小数据'],
       ['visits', '有几台设备来过'],
-      ['focus 25', '专 25 分钟，页面安静下来'],
-      ['stop', '提前结束专注'],
+      ['focus', '选时间，专注一会儿'],
+      ['timer', '正着计时'],
+      ['stop', '停下计时'],
       ['who', '换一个档案名'],
       ['add', '把自己喜欢的歌加进来'],
       ['sleep 30', '半小时后自动安静'],
@@ -869,8 +1000,25 @@ const commands = {
   },
 
   focus: function (parts) {
-    const minutes = Math.max(1, Math.min(180, parseInt(parts[1], 10) || 25));
-    startFocus(minutes);
+    const raw = parts[1];
+
+    if (!raw) {
+      openPicker();
+      return;
+    }
+
+    const minutes = parseInt(raw, 10);
+
+    if (!minutes || minutes < 1) {
+      print('用法：focus 25（1 到 180 分钟）', 'hint');
+      return;
+    }
+
+    startFocus(Math.min(180, minutes));
+  },
+
+  timer: function () {
+    startWatch();
   },
 
   stop: function () {
@@ -878,7 +1026,7 @@ const commands = {
       print('没有正在计时的东西。', 'hint');
       return;
     }
-    finishFocus(true);
+    finishTimer(true);
   },
 
   add: function () {
