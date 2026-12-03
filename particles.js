@@ -434,6 +434,37 @@ function drawVerseFx() {
   ctx.globalCompositeOperation = 'source-over';
 }
 
+/* ---------- 专注：把星海压慢、压暗，结束时放一圈光 ---------- */
+let focusMode = false;
+
+function setFocus(on) {
+  focusMode = !!on;
+}
+
+function focusBloom(x, y) {
+  const total = SPRITES.length;
+
+  for (let i = 0; i < 46; i++) {
+    const ang = (i / 46) * Math.PI * 2 + Math.random() * 0.18;
+    const sp = 0.35 + Math.random() * 1.25;
+
+    verseMotes.push({
+      x: x + Math.cos(ang) * 6,
+      y: y + Math.sin(ang) * 6,
+      vx: Math.cos(ang) * sp,
+      vy: Math.sin(ang) * sp * 0.8,
+      life: 1,
+      decay: 0.006 + Math.random() * 0.005,
+      r: Math.random() < 0.2 ? 2.4 + Math.random() * 2 : 0.8 + Math.random() * 1.5,
+      sp: (Math.random() * total) | 0,
+      tw: Math.random() * 6.28,
+      delay: (i * 0.5) | 0,
+    });
+  }
+
+  verseHalos.push({ x: x, y: y, w: 300, life: 1, decay: 0.02, mode: 'ring' });
+}
+
 function setBoost(on) {
   boostTarget = on ? 1 : 0;
 }
@@ -567,8 +598,8 @@ function frame() {
   energy += (energyTarget - energy) * 0.02;
   energyTarget *= 0.996;
 
-  const speed = 1 + lo * 6 + energy * 3;
-  const grow = 1 + lo * 1.2 + energy * 0.5;
+  const speed = (1 + lo * 6 + energy * 3) * (focusMode ? 0.45 : 1);
+  const grow = (1 + lo * 1.2 + energy * 0.5) * (focusMode ? 0.85 : 1);
 
   // 视差：鼠标移动时整片星海轻微反向漂移
   let tx = 0;
@@ -597,7 +628,13 @@ function frame() {
   }
 
   // 放歌时：极光帘从天上垂下来，随音乐缓缓起伏
-  drawAurora(auroraOn ? energy : 0, phase.hue);
+  // 拿不到频谱（file:// 或本地导入的歌）时，用一条很慢的呼吸代替，别让画面死掉
+  let auroraEnergy = energy;
+  if (auroraOn && !audioAnalysed) {
+    auroraEnergy = 0.42 + 0.18 * Math.sin(Date.now() / 4300);
+  }
+
+  drawAurora(!focusMode && auroraOn ? auroraEnergy : 0, phase.hue);
 
   // 银河带：一条斜着穿的星尘，放歌时会慢慢亮一点（不闪）
   ctx.globalCompositeOperation = 'lighter';
@@ -734,7 +771,7 @@ function frame() {
 
   ctx.restore();
 
-  if (Math.random() < (musicPlaying() || micOn ? 0.024 : 0.019)) spawnMeteor();
+  if (!focusMode && Math.random() < (musicPlaying() || micOn ? 0.024 : 0.019)) spawnMeteor();
 
   for (let i = meteors.length - 1; i >= 0; i--) {
     const m = meteors[i];
@@ -909,31 +946,89 @@ async function startMic() {
   micOn = true;
 }
 
+// 播放一段音源：字符串路径，或者用户导入的 Blob
+let audioAnalysed = false;
+
 async function startMusic(src) {
-  if (location.protocol === "file:") {
-    throw new Error("请用 http://localhost 打开页面（file:// 下浏览器会静音）");
-  }
-
-  setupAnalyser();
-
-  // 关键：必须等 AudioContext 真正恢复再播放，否则声音走的是"暂停的管道"
-  if (audioCtx.state === "suspended") {
-    await audioCtx.resume();
-  }
+  const isBlob = typeof Blob !== 'undefined' && src instanceof Blob;
+  // 本地双击打开时，浏览器不让把本地音频接进频谱分析（会静音），那就绕过去
+  const localFile = location.protocol === 'file:';
 
   if (!audioEl) {
-    audioEl = new Audio(src);
+    if (!localFile) {
+      setupAnalyser();
+
+      // 关键：必须等 AudioContext 真正恢复再播放，否则声音走的是"暂停的管道"
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
+    }
+
+    audioEl = new Audio();
     audioEl.loop = true;
     audioEl.volume = 0.55;
 
-    const source = audioCtx.createMediaElementSource(audioEl);
-    source.connect(analyser);
-    source.connect(audioCtx.destination);
+    if (!localFile) {
+      const source = audioCtx.createMediaElementSource(audioEl);
+      source.connect(analyser);
+      source.connect(audioCtx.destination);
+      audioAnalysed = true;
+    }
   }
 
-  micOn = true;
+  if (!localFile) micOn = true;
+
+  if (isBlob) {
+    if (audioEl.zcUrl) URL.revokeObjectURL(audioEl.zcUrl);
+    audioEl.zcUrl = URL.createObjectURL(src);
+    audioEl.src = audioEl.zcUrl;
+  } else if (audioEl.src !== src) {
+    audioEl.src = src;
+  }
 
   await audioEl.play();
+}
+
+// 慢慢把音量收到 0，然后暂停（助眠用）
+function fadeOutMusic(seconds) {
+  if (!musicPlaying()) return;
+
+  const from = audioEl.volume;
+  const steps = Math.max(1, Math.round(seconds * 2));
+  let i = 0;
+
+  const timer = setInterval(function () {
+    i++;
+    audioEl.volume = Math.max(0, from * (1 - i / steps));
+
+    if (i >= steps) {
+      clearInterval(timer);
+      audioEl.pause();
+      audioEl.volume = from;
+    }
+  }, 500);
+}
+
+// 计时结束时的一声轻响
+function chime() {
+  if (!audioCtx) return;
+
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(660, now);
+  osc.frequency.setValueAtTime(880, now + 0.18);
+
+  gain.gain.setValueAtTime(0, now);
+  gain.gain.linearRampToValueAtTime(0.12, now + 0.04);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 1.5);
 }
 
 /* ---------- 播放控制：给 music 配一个 calm ---------- */

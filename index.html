@@ -40,6 +40,18 @@
       <span class="verse-rule"></span>
     </div>
 
+    <!-- 专注倒计时：一圈会慢慢合拢的光 -->
+    <div id="timer" hidden aria-hidden="true">
+      <svg viewBox="0 0 220 220">
+        <circle class="timer-track" cx="110" cy="110" r="104" />
+        <circle class="timer-fill" cx="110" cy="110" r="104" />
+      </svg>
+      <div class="timer-time">25:00</div>
+      <div class="timer-note">专注中 · 敲 stop 结束</div>
+    </div>
+
+    <input id="fileinput" type="file" accept="audio/*" multiple hidden />
+
     <div id="form">
       <button id="hint" type="button" hidden>看看能做什么 →</button>
       <span class="prompt">zc@portfolio:~$</span>

@@ -328,6 +328,45 @@ function printCommand(text) {
 }
 
 // 按列宽补空格，让多行文字对齐
+/* ---------- 本机档案：同一台电脑上可以有几个"你" ---------- */
+
+const PROFILE_KEY = 'zc-profile';
+let profile = '旅人';
+
+function loadProfile() {
+  try {
+    profile = localStorage.getItem(PROFILE_KEY) || '旅人';
+  } catch (e) {
+    profile = '旅人';
+  }
+}
+
+function pkey(suffix) {
+  return 'zc-' + profile + '-' + suffix;
+}
+
+function readStore(suffix, fallback) {
+  try {
+    const raw = localStorage.getItem(pkey(suffix));
+    if (!raw) return fallback;
+    const value = JSON.parse(raw);
+    return value == null ? fallback : value;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function writeStore(suffix, value) {
+  try {
+    localStorage.setItem(pkey(suffix), JSON.stringify(value));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+loadProfile();
+
 function col(text, width) {
   return (text + '                              ').slice(0, width);
 }
@@ -345,6 +384,267 @@ document.addEventListener('click', function (event) {
   input.focus();
 });
 
+/* ---------- 专注倒计时 ---------- */
+
+const timerBox = document.getElementById('timer');
+const timerTime = timerBox ? timerBox.querySelector('.timer-time') : null;
+const timerFill = timerBox ? timerBox.querySelector('.timer-fill') : null;
+const RING_CIRC = 2 * Math.PI * 104;
+
+let focusTimer = null;
+let focusOn = false;
+let focusEnd = 0;
+let focusTotal = 0;
+
+function focusRemain() {
+  return Math.max(0, focusEnd - Date.now());
+}
+
+function paintTimer() {
+  const left = focusRemain();
+  const sec = Math.ceil(left / 1000);
+
+  if (timerTime) timerTime.textContent = clock(sec);
+
+  if (timerFill) {
+    const ratio = focusTotal > 0 ? left / (focusTotal * 1000) : 0;
+    timerFill.style.strokeDashoffset = String(RING_CIRC * (1 - ratio));
+  }
+
+  if (timerBox && left <= 300000) timerBox.classList.add('is-warm');
+
+  if (left <= 0) finishFocus();
+}
+
+function startFocus(minutes) {
+  if (focusOn) {
+    print('已经在专注里了，还剩 ' + clock(Math.ceil(focusRemain() / 1000)) + '。', 'hint');
+    return;
+  }
+
+  focusOn = true;
+
+  focusTotal = minutes * 60;
+  focusEnd = Date.now() + focusTotal * 1000;
+
+  if (document.body) document.body.classList.add('focus-mode');
+  if (timerBox) {
+    timerBox.hidden = false;
+    timerBox.classList.add('is-on');
+    timerBox.classList.remove('is-warm');
+  }
+  setFocus(true);
+
+  paintTimer();
+  focusTimer = setInterval(paintTimer, 250);
+
+  print('开始专注 ' + minutes + ' 分钟。', 'ok');
+  print('这期间页面会安静下来，什么也做不了 —— 敲 stop 可以提前结束。', 'hint');
+}
+
+function finishFocus(quietEnd) {
+  if (!focusOn) return;
+
+  clearInterval(focusTimer);
+  focusTimer = null;
+  focusOn = false;
+
+  const minutes = Math.round(focusTotal / 60);
+  focusTotal = 0;
+  focusEnd = 0;
+
+  if (document.body) document.body.classList.remove('focus-mode');
+  if (timerBox) {
+    timerBox.classList.remove('is-on');
+    timerBox.classList.remove('is-warm');
+    timerBox.hidden = true;
+  }
+  setFocus(false);
+
+  if (quietEnd) {
+    print('停在这儿了。', 'hint');
+    return;
+  }
+
+  const done = readStore('focus', []);
+  done.push({ at: Date.now(), minutes: minutes });
+  writeStore('focus', done);
+
+  focusBloom(window.innerWidth / 2, window.innerHeight / 2);
+  chime();
+
+  print(minutes + ' 分钟，完成了。', 'ok');
+  print('今天专注了 ' + todayFocusMinutes() + ' 分钟，一共 ' + done.length + ' 次。', 'hint');
+}
+
+function todayFocusMinutes() {
+  const done = readStore('focus', []);
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+
+  return done.reduce(function (sum, item) {
+    return item.at >= start.getTime() ? sum + item.minutes : sum;
+  }, 0);
+}
+
+/* ---------- 导入的歌：存在浏览器本地，不上传 ---------- */
+
+const fileInput = document.getElementById('fileinput');
+let dbPromise = null;
+let sleepTimer = null;
+
+function openDB() {
+  if (dbPromise) return dbPromise;
+
+  dbPromise = new Promise(function (resolve, reject) {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('no idb'));
+      return;
+    }
+
+    const req = indexedDB.open('zc-music', 1);
+
+    req.onupgradeneeded = function () {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('tracks')) {
+        db.createObjectStore('tracks', { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = function () {
+      resolve(req.result);
+    };
+    req.onerror = function () {
+      reject(req.error || new Error('idb'));
+    };
+  });
+
+  return dbPromise;
+}
+
+function saveTrack(file) {
+  const rec = {
+    id: profile + ':' + Date.now() + ':' + Math.random().toString(36).slice(2, 6),
+    profile: profile,
+    name: file.name.replace(/\.[^.]+$/, ''),
+    size: file.size,
+    blob: file,
+    at: Date.now(),
+  };
+
+  openDB()
+    .then(function (db) {
+      const tx = db.transaction('tracks', 'readwrite');
+      tx.objectStore('tracks').put(rec);
+      tx.oncomplete = function () {
+        const list = readStore('tracks', []);
+        list.push({ id: rec.id, name: rec.name, size: rec.size });
+        writeStore('tracks', list);
+        print('收下了：' + rec.name + '（' + (rec.size / 1048576).toFixed(1) + ' MB）', 'ok');
+      };
+      tx.onerror = function () {
+        print('存不进去，浏览器可能把本地存储关了。', 'err');
+      };
+    })
+    .catch(function () {
+      print('这个浏览器不支持把歌存在本地。', 'err');
+    });
+}
+
+function listTracks() {
+  const list = readStore('tracks', []);
+
+  if (!list.length) {
+    print('这个档案里还没有歌。', 'hint');
+    print('敲 add 选一个本地音频文件，它只存在你这台电脑上。', 'hint');
+    return;
+  }
+
+  print('「' + profile + '」的歌单：', 'hint');
+
+  list.forEach(function (item, i) {
+    printRow([
+      [(i + 1) + '  ', 'd'],
+      [item.name, ''],
+      ['   ' + (item.size / 1048576).toFixed(1) + ' MB', 'hint'],
+    ]);
+  });
+
+  print('');
+  print('播放：music 2　删掉：drop 2', 'hint');
+}
+
+function playTrackAt(index) {
+  const list = readStore('tracks', []);
+  const item = list[index - 1];
+
+  if (!item) {
+    print('没有第 ' + index + ' 首。敲 music list 看看。', 'err');
+    return;
+  }
+
+  openDB()
+    .then(function (db) {
+      const req = db.transaction('tracks', 'readonly').objectStore('tracks').get(item.id);
+
+      req.onsuccess = function () {
+        const rec = req.result;
+
+        if (!rec) {
+          print('这首歌的数据不见了，重新 add 一次吧。', 'err');
+          return;
+        }
+
+        print('放：' + rec.name, 'ok');
+
+        startMusic(rec.blob)
+          .then(function () {
+            setBoost(true);
+            if (document.body) document.body.classList.add('has-music');
+            print('播放中。想停就输入 calm。', 'hint');
+          })
+          .catch(function (err) {
+            print('播放失败：' + err.message, 'err');
+          });
+      };
+    })
+    .catch(function () {
+      print('读不到本地歌库。', 'err');
+    });
+}
+
+function dropTrack(index) {
+  const list = readStore('tracks', []);
+  const item = list[index - 1];
+
+  if (!item) {
+    print('没有第 ' + index + ' 首。', 'err');
+    return;
+  }
+
+  list.splice(index - 1, 1);
+  writeStore('tracks', list);
+
+  openDB()
+    .then(function (db) {
+      const tx = db.transaction('tracks', 'readwrite');
+      tx.objectStore('tracks').delete(item.id);
+      tx.oncomplete = function () {
+        print('删掉了：' + item.name, 'ok');
+      };
+    })
+    .catch(function () {});
+}
+
+if (fileInput) {
+  fileInput.addEventListener('change', function () {
+    const files = Array.prototype.slice.call(fileInput.files || []);
+    if (!files.length) return;
+
+    files.forEach(saveTrack);
+    fileInput.value = '';
+  });
+}
+
 const commands = {
   help: function () {
     print('能做的事不多，慢慢来：', 'hint');
@@ -357,6 +657,11 @@ const commands = {
       ['quote', '今日一句'],
       ['stats', '页面小数据'],
       ['visits', '有几台设备来过'],
+      ['focus 25', '专 25 分钟，页面安静下来'],
+      ['stop', '提前结束专注'],
+      ['who', '换一个档案名'],
+      ['add', '把自己喜欢的歌加进来'],
+      ['sleep 30', '半小时后自动安静'],
       ['ls', '列一下这里有什么'],
       ['starfield', '用麦克风驱动星海'],
       ['music', '放 music.mp3，星海跟着鼓点'],
@@ -399,6 +704,18 @@ const commands = {
   },
 
   music: function (parts) {
+    const arg = (parts[1] || '').toLowerCase();
+
+    if (arg === 'list') {
+      listTracks();
+      return;
+    }
+
+    if (/^\d+$/.test(arg) && arg !== '0') {
+      playTrackAt(parseInt(arg, 10));
+      return;
+    }
+
     const restart = parts.indexOf('restart') > -1 || parts.indexOf('0') > -1;
 
     quiet = false;
@@ -431,6 +748,9 @@ const commands = {
       .then(function () {
         print('播放中 —— 星海跟着鼓点呼吸。', 'ok');
         print('想停就输入 calm。', 'hint');
+        if (!audioAnalysed) {
+          print('（本地双击打开时浏览器不给频谱，星海会按自己的节拍走。）', 'hint');
+        }
         if (document.body) document.body.classList.add('has-music');
       })
       .catch(function (err) {
@@ -521,6 +841,87 @@ const commands = {
     }
   },
 
+  who: function (parts) {
+    const name = (parts[1] || '').trim();
+
+    if (!name) {
+      print('当前档案：' + profile, 'ok');
+      printRow([['  歌单   ', 'd'], [readStore('tracks', []).length + ' 首', '']]);
+      printRow([['  专注   ', 'd'], [readStore('focus', []).length + ' 次 · 今天 ' + todayFocusMinutes() + ' 分钟', '']]);
+      print('');
+      print('换一个：who 名字（第一次用就是新建）', 'hint');
+      return;
+    }
+
+    if (name.length > 12) {
+      print('名字短一点，12 个字以内。', 'err');
+      return;
+    }
+
+    profile = name;
+
+    try {
+      localStorage.setItem(PROFILE_KEY, name);
+    } catch (e) {}
+
+    print('现在属于「' + name + '」了。', 'ok');
+    print('这里存着它的 ' + readStore('tracks', []).length + ' 首歌、' + readStore('focus', []).length + ' 次专注记录。', 'hint');
+  },
+
+  focus: function (parts) {
+    const minutes = Math.max(1, Math.min(180, parseInt(parts[1], 10) || 25));
+    startFocus(minutes);
+  },
+
+  stop: function () {
+    if (!focusOn) {
+      print('没有正在计时的东西。', 'hint');
+      return;
+    }
+    finishFocus(true);
+  },
+
+  add: function () {
+    if (!fileInput) {
+      print('这个浏览器不支持选文件。', 'err');
+      return;
+    }
+
+    fileInput.click();
+    print('选一个音频文件 —— 它只存在你这台电脑上。', 'hint');
+  },
+
+  drop: function (parts) {
+    const index = parseInt(parts[1], 10);
+
+    if (!index) {
+      print('用法：drop 2（先敲 music list 看编号）', 'hint');
+      return;
+    }
+
+    dropTrack(index);
+  },
+
+  sleep: function (parts) {
+    const minutes = Math.max(1, Math.min(240, parseInt(parts[1], 10) || 30));
+
+    if (!musicPlaying()) {
+      startMusic('music.mp3')
+        .then(function () {
+          if (document.body) document.body.classList.add('has-music');
+        })
+        .catch(function () {});
+    }
+
+    clearTimeout(sleepTimer);
+    sleepTimer = setTimeout(function () {
+      fadeOutMusic(90);
+    }, Math.max(0, minutes * 60 * 1000 - 90000));
+
+    print(minutes + ' 分钟后，声音会自己淡掉。', 'ok');
+    print('这期间页面会一直亮着，不用管它。', 'hint');
+  },
+
   ls: function () {
     const rows = [
       ['about', '我是谁'],
@@ -529,6 +930,8 @@ const commands = {
       ['quote', '今日一句'],
       ['stats', '页面数据'],
       ['visits', '访客数'],
+      ['focus', '专心一会儿'],
+      ['who', '档案'],
       ['music', '放一首歌'],
     ];
 

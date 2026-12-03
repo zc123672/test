@@ -813,3 +813,97 @@ body.has-music .clock-hm {
     transition: none;
   }
 }
+
+/* ============ 专注倒计时 ============ */
+
+#timer {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+
+#timer.is-on {
+  opacity: 1;
+}
+
+#timer svg {
+  position: absolute;
+  width: min(52vh, 380px);
+  height: min(52vh, 380px);
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.timer-track {
+  fill: none;
+  stroke: rgba(160, 210, 240, 0.1);
+  stroke-width: 1;
+}
+
+.timer-fill {
+  fill: none;
+  stroke: rgba(186, 255, 233, 0.75);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 653.45;
+  stroke-dashoffset: 0;
+  filter: drop-shadow(0 0 7px rgba(150, 255, 220, 0.45));
+  transition: stroke 1.4s ease, filter 1.4s ease;
+}
+
+#timer.is-warm .timer-fill {
+  stroke: rgba(255, 213, 158, 0.85);
+  filter: drop-shadow(0 0 9px rgba(255, 200, 140, 0.5));
+}
+
+.timer-time {
+  position: relative;
+  font-size: 15px;
+  letter-spacing: 0.26em;
+  color: #dcf8ee;
+  text-shadow: 0 0 20px rgba(150, 255, 220, 0.35);
+  opacity: 0.9;
+  transform: translateY(2px);
+}
+
+.timer-note {
+  position: absolute;
+  bottom: 21%;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  color: rgba(200, 225, 240, 0.42);
+}
+
+/* 专注时：把别的东西都压下去，只剩那一圈光 */
+body.focus-mode #stage {
+  filter: brightness(0.52) saturate(0.85);
+  transition: filter 2.4s ease;
+}
+
+body.focus-mode #output,
+body.focus-mode #form,
+body.focus-mode #hud,
+body.focus-mode #verse {
+  opacity: 0.14;
+  transition: opacity 1.8s ease;
+}
+
+body.focus-mode .crt {
+  opacity: 0.5;
+  transition: opacity 1.8s ease;
+}
+
+@media (max-width: 560px) {
+  #timer svg {
+    width: 74vw;
+    height: 74vw;
+  }
+  .timer-note {
+    bottom: 15%;
+  }
+}
