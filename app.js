@@ -417,7 +417,11 @@ function paintTimer() {
 
     if (timerTime) timerTime.textContent = duration(left / 1000);
 
-    if (timerLabel && left <= 300000) timerLabel.textContent = '快到了';
+    // 只有本来就不短的倒计时，最后 5 分钟才提示"快到了"
+    if (timerLabel) {
+      if (focusTotal > 360 && left <= 300000) timerLabel.textContent = '快到了';
+      else if (left > 300000) timerLabel.textContent = '专注';
+    }
     if (left <= 0) finishTimer();
 
     return;
