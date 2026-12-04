@@ -391,9 +391,6 @@ const timerTime = timerBox ? timerBox.querySelector('.timer-time') : null;
 const timerLabel = timerBox ? timerBox.querySelector('.timer-label') : null;
 const pickerBox = document.getElementById('picker');
 
-// 正计时最久 45 分钟点满整片天，再久就保持全亮
-const WATCH_FULL_MS = 45 * 60 * 1000;
-
 let timerMode = null; // 'focus' 倒计时 / 'watch' 正计时
 let focusTimer = null;
 let focusOn = false;
@@ -417,12 +414,8 @@ function duration(seconds) {
 function paintTimer() {
   if (timerMode === 'focus') {
     const left = Math.max(0, focusEnd - Date.now());
-    const ratio = focusTotal > 0 ? left / (focusTotal * 1000) : 0;
 
     if (timerTime) timerTime.textContent = duration(left / 1000);
-
-    // 上半部的星一颗颗漏到下半部，漏完就结束
-    setHourglassProgress(1 - ratio);
 
     if (timerLabel && left <= 300000) timerLabel.textContent = '快到了';
     if (left <= 0) finishTimer();
@@ -434,9 +427,6 @@ function paintTimer() {
     const elapsed = Date.now() - watchStart;
 
     if (timerTime) timerTime.textContent = duration(elapsed / 1000);
-
-    // 反着来：越久，下半部的星越多地浮回上半部
-    setHourglassProgress(Math.min(1, elapsed / WATCH_FULL_MS));
   }
 }
 
@@ -453,7 +443,6 @@ function beginTimer(mode) {
 
   if (timerLabel) timerLabel.textContent = mode === 'focus' ? '专注' : '计时';
 
-  startHourglass(mode === 'focus');
   setFocus(true);
   paintTimer();
 
@@ -509,7 +498,6 @@ function finishTimer(silent) {
     timerBox.hidden = true;
   }
   setFocus(false);
-  stopHourglass();
 
   if (silent) {
     print('停在这儿了。', 'hint');

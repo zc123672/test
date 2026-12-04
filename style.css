@@ -814,7 +814,7 @@ body.has-music .clock-hm {
   }
 }
 
-/* ============ 专注 / 计时：天空本身就是计时器 ============ */
+/* ============ 专注 / 计时 ============ */
 
 #timer {
   position: fixed;
@@ -822,8 +822,7 @@ body.has-music .clock-hm {
   z-index: 4;
   pointer-events: none;
   display: grid;
-  place-items: end center;
-  padding-bottom: 9vh;
+  place-items: center;
   opacity: 0;
   transition: opacity 2s ease;
 }
@@ -835,28 +834,27 @@ body.has-music .clock-hm {
 .timer-core {
   display: grid;
   justify-items: center;
-  gap: 9px;
+  gap: 14px;
 }
 
-/* 只剩一行很小的数字，让"星星在减少"这件事自己说话 */
 .timer-time {
-  font-size: 13px;
-  font-weight: 300;
-  letter-spacing: 0.34em;
-  text-indent: 0.34em;
+  font-size: clamp(28px, 5.4vh, 42px);
+  font-weight: 200;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
   font-variant-numeric: tabular-nums;
-  color: rgba(226, 246, 255, 0.46);
-  text-shadow: 0 0 18px rgba(150, 255, 225, 0.16);
+  color: rgba(233, 250, 255, 0.78);
+  text-shadow: 0 0 32px rgba(150, 255, 225, 0.22);
 }
 
 .timer-label {
-  font-size: 9.5px;
+  font-size: 10px;
   letter-spacing: 0.5em;
   text-indent: 0.5em;
-  color: rgba(190, 225, 240, 0.26);
+  color: rgba(190, 225, 240, 0.34);
 }
 
-/* 专注时：界面文字压暗，画面留给中间的沙漏 */
+/* 专注时：界面文字压暗，只留中间那行时间 */
 body.focus-mode #output,
 body.focus-mode #form,
 body.focus-mode #hud,
@@ -979,9 +977,6 @@ body.focus-mode .crt {
 }
 
 @media (max-width: 560px) {
-  #timer {
-    padding-bottom: 13vh;
-  }
   .picker-chips {
     flex-wrap: wrap;
     justify-content: center;
